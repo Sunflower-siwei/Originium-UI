@@ -15,6 +15,8 @@ if not exist "%LAB_NODE%" (
 )
 if /i "%~1"=="--check" (
   "%LAB_NODE%" "%CD%\desktop\run.cjs" --offline --check
+) else if /i "%~1"=="--full-motion" (
+  "%LAB_NODE%" "%CD%\desktop\run.cjs" --full-motion
 ) else (
   "%LAB_NODE%" "%CD%\desktop\run.cjs"
 )

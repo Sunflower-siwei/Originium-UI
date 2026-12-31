@@ -6,7 +6,7 @@ const { isolate } = require('../lab/isolated.cjs');
 const { assemble } = require('../desktop/bundle.cjs');
 const { createHash } = require('node:crypto');
 async function test() {
-  const { init, hasTokenizer, art } = assemble();
+  const { init, hasTokenizer, art, marks } = assemble();
   const ctx = await isolate(),
     p = ctx.page;
   try {
@@ -58,6 +58,107 @@ async function test() {
       }
     }
     await pick('ri');
+    const preview = p.locator(q + ' [data-preview]'),
+      toggle = p.locator(q + ' [data-option=startup]');
+    assert.equal((await state()).startup.phase, 'idle');
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    // Reproduce a cold launch where Electron creates an initially hidden shell.
+    await p.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      originium.startup.play('rl', { enabled: true });
+    });
+    assert.equal((await state()).startup.phase, 'waiting');
+    await p.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal((await state()).startup.phase, 'playing');
+    await p.evaluate(() => (document.documentElement.dataset.reducedMotion = 'true'));
+    await p.waitForFunction(() => originium.startup.state.phase === 'reduced');
+    await p.evaluate(() => delete document.documentElement.dataset.reducedMotion);
+    assert.equal(await p.locator('#originium-startup').count(), 0);
+    const animations = [];
+    for (const k of keys) {
+      await pick(k);
+      assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+      await preview.click();
+      const start = (await state()).startup;
+      assert(start.phase === 'playing' && start.look === k && start.preview);
+      const symbol = p.locator('#originium-startup [data-symbol="' + k + '"]');
+      assert.equal(await symbol.count(), 1);
+      if (k !== 'original' && marks === 3) {
+        await p.waitForFunction(
+          () =>
+            document.querySelector('#originium-startup')?.shadowRoot.querySelector('[data-symbol]')
+              ?.dataset.localMark === 'ready',
+        );
+      } else if (k === 'original' || !marks) {
+        assert.equal(await symbol.locator('image').count(), 0);
+      }
+      await p.waitForFunction(() => originium.startup.state.phase === 'finished');
+      const { elapsed, duration } = (await state()).startup;
+      assert(elapsed >= duration - 80 && elapsed < duration + 500);
+      assert.equal(await p.locator('#originium-startup').count(), 0);
+      animations.push(k);
+    }
+    await pick('original');
+    await toggle.click();
+    await pick('ri');
+    assert.equal(await toggle.getAttribute('aria-checked'), 'true');
+    await pick('original');
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    await p.evaluate(init);
+    assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    assert.equal(
+      await p.evaluate(() =>
+        originium.startup.play('original', { enabled: originium.picker.options.startup }),
+      ),
+      false,
+    );
+    await preview.click();
+    await p.keyboard.press('Escape');
+    assert.equal((await state()).startup.phase, 'skipped');
+    await toggle.click();
+    await pick('ri');
+    await preview.click();
+    await p.keyboard.press('Enter');
+    assert.equal((await state()).startup.phase, 'skipped');
+    await preview.click();
+    await p.locator('#originium-startup').click();
+    assert.equal((await state()).startup.phase, 'skipped');
+    await preview.click();
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.waitForFunction(() => originium.startup.state.phase === 'reduced');
+    const exception = p.locator(q + ' [data-motion-policy]');
+    assert(await preview.isEnabled());
+    assert(await exception.isVisible());
+    assert.equal(await p.evaluate(() => originium.startup.play('ef', { enabled: true })), false);
+    await preview.click();
+    assert.equal((await state()).startup.phase, 'playing');
+    await p.keyboard.press('Escape');
+    await exception.click();
+    await p.evaluate(init);
+    assert.equal(await exception.getAttribute('aria-checked'), 'true');
+    assert(
+      await p.evaluate(() =>
+        originium.startup.play('ri', {
+          enabled: originium.picker.options.startup,
+          allowMotion: originium.picker.allowStartupMotion,
+        }),
+      ),
+    );
+    await p.waitForFunction(() => originium.startup.state.phase === 'finished');
+    await exception.click();
+    assert.equal(await exception.getAttribute('aria-checked'), 'false');
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await p.evaluate(() => (document.documentElement.dataset.reducedMotion = 'true'));
+    assert(await exception.isVisible());
+    assert.equal(
+      await p.evaluate(() => originium.startup.play('original', { enabled: true })),
+      false,
+    );
+    await p.evaluate(() => delete document.documentElement.dataset.reducedMotion);
+    assert(!(await preview.isDisabled()));
     const wall = p.locator(q + ' [data-option=background]');
     if (art) {
       await wall.click();
@@ -77,6 +178,12 @@ async function test() {
     });
     await p.waitForFunction(() => !originium.state().settings);
     await p.setViewportSize({ width: 1160, height: 760 });
+    await p.locator('[data-codex-composer]').focus();
+    await p.evaluate(() => originium.startup.play('rl', { enabled: true }));
+    await p.keyboard.type('H');
+    assert.equal((await state()).startup.phase, 'skipped');
+    assert.equal(await p.locator('[data-codex-composer]').textContent(), 'H');
+    await p.locator('[data-codex-composer]').fill('');
     const reply = async (kind) =>
       p.evaluate((kind) => {
         document.querySelector('#answer').innerHTML =
@@ -127,6 +234,9 @@ async function test() {
       await p.waitForFunction(() => originium.state().display === 'local');
       const c = await state();
       assert(c.rate > 0 && c.active.kind === 'chat');
+      assert.equal(await p.locator('#originium-meter .usage > small').textContent(), 'Usage limit');
+      assert.equal(await p.locator('#originium-meter .usage .window em').textContent(), 'WEEKLY');
+      assert(!(await p.locator('#originium-meter .usage').textContent()).includes('CODEX'));
       assert(c.active.seen >= 2);
       await p.waitForTimeout(1150);
       assert.equal((await state()).display, 'local');
@@ -151,7 +261,9 @@ async function test() {
     await p.waitForFunction(() => originium.state().native);
     await pick('original');
     assert(!(await state()).meter);
+    await preview.click();
     await p.evaluate(() => originium.remove());
+    assert.equal(await p.locator('#originium-startup').count(), 0);
     assert.equal(await p.locator(q).count(), 0);
     assert.equal(await p.locator('#originium-ambient,#originium-meter,#originium-ui').count(), 0);
     assert.deepEqual(ctx.errors, []);
@@ -159,10 +271,12 @@ async function test() {
     console.log(
       JSON.stringify({
         transitions,
+        animations,
         cases,
         nativeRows: true,
         reinsert: true,
         localArt: art,
+        startupMarks: marks,
         streams: hasTokenizer ? 'work + chat' : 'skipped, install vocabulary',
         blocked: ctx.blocked.length,
       }),

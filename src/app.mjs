@@ -1,3 +1,4 @@
+import { createStartup, reducedMotion } from './startup.mjs';
 import { enhance } from './picker.mjs';
 import { dashboard } from './dashboard.mjs';
 // Private JS world on the local app page. No application cookies, bridges or request interception.
@@ -18,6 +19,7 @@ export function installBundle(assets) {
     store = globalThis.localStorage;
   } catch {}
   const hud = dashboard(assets);
+  const startup = createStartup(assets.motion, assets.marks);
   function position() {
     const edge = document.querySelector('[data-sidebar-navigation-root]')?.getBoundingClientRect();
     const bar = document.querySelector('[data-app-shell-titlebar]')?.getBoundingClientRect();
@@ -34,8 +36,11 @@ export function installBundle(assets) {
     panel: document,
     styles: assets.picker,
     art: assets.art,
+    allowStartupMotion: assets.allowStartupMotion,
     store,
     onChange: change,
+    onPreview: (look) => startup.play(look, { enabled: true, preview: true }),
+    reducedMotion,
   });
   const timer = setInterval(position, 1200);
   function state() {
@@ -45,6 +50,7 @@ export function installBundle(assets) {
     const pal = getComputedStyle(shell).getPropertyValue('--oi-base').trim();
     return {
       attached: !!style.sheet,
+      startup: startup.state,
       look: picker.look,
       settings: section.isConnected,
       native: !!native,
@@ -59,12 +65,13 @@ export function installBundle(assets) {
   }
   function remove() {
     clearInterval(timer);
+    startup.stop();
     picker.remove();
     hud.remove();
     ambient.remove();
     style.remove();
     delete globalThis.originium;
   }
-  globalThis.originium = { picker, hud, state, remove };
+  globalThis.originium = { picker, hud, state, remove, startup };
   return state();
 }

@@ -1,6 +1,6 @@
 const path = require('node:path'),
   fs = require('node:fs');
-function make(name, base = __dirname) {
+function make(name, base = __dirname, { fullMotion = false } = {}) {
   if (!/^[a-z0-9_-]+$/i.test(name)) throw Error('name');
   const root = path.join(base, 'profiles', name),
     cwd = path.join(root, 'empty-project'),
@@ -82,6 +82,7 @@ function make(name, base = __dirname) {
     '--disable-crash-reporter',
     '--no-default-browser-check',
   ];
+  if (fullMotion === true) args.push('--force-prefers-no-reduced-motion');
   return { exe, root, codex, data, cwd, env, args };
 }
 module.exports = { make };
