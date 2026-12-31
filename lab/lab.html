@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Originium UI · Component test</title>
+    <link rel="stylesheet" href="native/css.css" />
+    <link rel="stylesheet" href="lab.css" />
+  </head>
+  <body>
+    <div data-app-shell-page-surface>
+      <aside data-sidebar-navigation-root>
+        <b>Codex</b>
+        <nav>
+          <button>General</button><button aria-current="page">Appearance</button
+          ><button>Personalization</button><button>Usage</button>
+        </nav>
+      </aside>
+      <main>
+        <header data-app-shell-titlebar><strong>Settings</strong><span>UI TEST</span></header>
+        <section data-settings-panel>
+          <h1>Appearance</h1>
+          <div id="appearance"></div>
+        </section>
+        <div id="thread" hidden>
+          <div data-user-message-bubble>Test prompt</div>
+          <div id="answer"></div>
+          <div data-composer-surface-variant>
+            <div data-composer-body>
+              <div data-composer-input>
+                <div class="ProseMirror" contenteditable="true" data-codex-composer></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="host.mjs"></script>
+  </body>
+</html>

@@ -1,0 +1,378 @@
+/* Installed as one removable sheet, scoped to the active UI.
+   User preset keys, native controls and the system colour mode stay intact. */
+:root[data-originium='ri'] {
+  --oi-base: #13191f;
+  --oi-sidebar: #151c23;
+  --oi-panel: #1b242c;
+  --oi-raise: #232e38;
+  --oi-text: #f2f6fa;
+  --oi-sub: #bccbd7;
+  --oi-soft: #9cabbb;
+  --oi-line: #354450;
+  --oi-hot: #43cbfa;
+  --oi-on: #10212a;
+  --oi-radius: 3px;
+  --oi-art: var(--oi-ri);
+  --oi-logo: var(--oi-ri-mark);
+  --oi-face: 'OI Barlow', 'Segoe UI Variable', sans-serif;
+  color-scheme: dark !important;
+}
+:root[data-originium='rl'] {
+  --oi-base: #f7f7f1;
+  --oi-sidebar: #eef0e8;
+  --oi-panel: #fffefa;
+  --oi-raise: #e9eee6;
+  --oi-text: #1c281f;
+  --oi-sub: #465c4c;
+  --oi-soft: #526455;
+  --oi-line: #d2dccc;
+  --oi-hot: #1b654f;
+  --oi-on: #fff;
+  --oi-radius: 12px;
+  --oi-art: var(--oi-rl);
+  --oi-logo: var(--oi-rl-mark);
+  --oi-face: 'OI Outfit', 'Segoe UI Variable', sans-serif;
+  color-scheme: light !important;
+}
+:root[data-originium='ef'] {
+  --oi-base: #191a1a;
+  --oi-sidebar: #151616;
+  --oi-panel: #232424;
+  --oi-raise: #303131;
+  --oi-text: #f8f8f6;
+  --oi-sub: #c4c7c7;
+  --oi-soft: #a9aeae;
+  --oi-line: #424444;
+  --oi-hot: #f6fc26;
+  --oi-on: #151515;
+  --oi-radius: 6px;
+  --oi-art: var(--oi-ef);
+  --oi-logo: var(--oi-ef-mark);
+  --oi-face: 'Microsoft YaHei UI', sans-serif;
+  color-scheme: dark !important;
+}
+:root[data-originium] {
+  --app-color-background-shell: var(--oi-sidebar) !important;
+  --app-color-background-surface: var(--oi-base) !important;
+  --app-color-background-surface-under: var(--oi-sidebar) !important;
+  --app-color-background-elevated-primary: var(--oi-panel) !important;
+  --app-color-background-elevated-primary-opaque: var(--oi-panel) !important;
+  --app-color-background-elevated-secondary: var(--oi-raise) !important;
+  --app-color-background-elevated-secondary-opaque: var(--oi-raise) !important;
+  --app-color-background-elevated-tertiary-opaque: var(--oi-panel) !important;
+  --app-color-background-application-menu: var(--oi-panel) !important;
+  --app-color-foreground-application-menu: var(--oi-text) !important;
+  --app-color-background-accent: var(--oi-hot) !important;
+  --app-color-background-accent-hover: color-mix(
+    in srgb,
+    var(--oi-hot),
+    var(--oi-text) 12%
+  ) !important;
+  --app-color-text-on-accent: var(--oi-on) !important;
+  --app-color-background-button-primary: var(--oi-hot) !important;
+  --app-color-text-button-primary: var(--oi-on) !important;
+  --app-color-background-button-secondary: var(--oi-raise) !important;
+  --app-color-text-button-secondary: var(--oi-text) !important;
+  --app-color-text-foreground: var(--oi-text) !important;
+  --app-color-text-foreground-secondary: var(--oi-sub) !important;
+  --app-color-text-foreground-tertiary: var(--oi-soft) !important;
+  --app-color-text-accent: var(--oi-hot) !important;
+  --app-color-icon-primary: var(--oi-text) !important;
+  --app-color-icon-secondary: var(--oi-sub) !important;
+  --app-color-icon-tertiary: var(--oi-soft) !important;
+  --app-color-icon-accent: var(--oi-hot) !important;
+  --app-color-border: var(--oi-line) !important;
+  --app-color-border-light: color-mix(in srgb, var(--oi-line) 72%, transparent) !important;
+  --app-color-border-focus: var(--oi-hot) !important;
+  --color-surface: var(--oi-base) !important;
+  --color-surface-card: var(--oi-panel) !important;
+  --color-surface-secondary: var(--oi-panel) !important;
+  --color-surface-tertiary: var(--oi-sidebar) !important;
+  --color-text-primary: var(--oi-text) !important;
+  --color-text-secondary: var(--oi-sub) !important;
+  --color-text-tertiary: var(--oi-soft) !important;
+  --color-token-bg-primary: var(--oi-sidebar) !important;
+  --color-token-main-surface-primary: var(--oi-base) !important;
+  --color-token-bg-secondary: var(--oi-panel) !important;
+  --color-token-bg-tertiary: var(--oi-raise) !important;
+  --color-token-text-primary: var(--oi-text) !important;
+  --color-token-text-secondary: var(--oi-sub) !important;
+  --color-token-text-tertiary: var(--oi-soft) !important;
+  --color-token-side-bar-background: var(--oi-sidebar) !important;
+  --color-token-border: var(--oi-line) !important;
+  --color-token-border-default: var(--oi-line) !important;
+  --bg-primary: var(--oi-base) !important;
+  --bg-secondary: var(--oi-panel) !important;
+  --bg-tertiary: var(--oi-raise) !important;
+  --background: var(--oi-base) !important;
+  --foreground: var(--oi-text) !important;
+  accent-color: var(--oi-hot);
+}
+:root[data-originium] :is(body, [data-app-shell-page-surface]) {
+  background: var(--oi-base) !important;
+  color: var(--oi-text) !important;
+}
+:root[data-originium] [data-sidebar-navigation-root] {
+  background: var(--oi-sidebar) !important;
+  border-inline-end: 1px solid var(--oi-line);
+}
+:root[data-originium] :is([data-settings-panel], [data-menu-overlay-surface]) {
+  color: var(--oi-text) !important;
+}
+:root[data-originium] [data-user-message-bubble] {
+  background-color: var(--oi-raise) !important;
+  color: var(--oi-text) !important;
+}
+:root:is([data-originium='ri'], [data-originium='rl'])
+  :is([data-sidebar-navigation-root], [data-settings-panel], [data-app-shell-titlebar]) {
+  font-size: 13px;
+}
+:root[data-originium]
+  :is([data-sidebar-navigation-root], [data-settings-panel])
+  button:not([data-look]):not([role='switch']) {
+  border-radius: var(--oi-radius);
+}
+:root[data-originium] ::selection {
+  background: color-mix(in srgb, var(--oi-hot) 30%, transparent);
+}
+:root[data-originium]
+  :is([data-sidebar-navigation-root], [data-settings-panel])
+  [aria-current='page'] {
+  background: color-mix(in srgb, var(--oi-hot) 13%, var(--oi-sidebar)) !important;
+}
+#originium-ambient {
+  position: fixed;
+  pointer-events: none !important;
+  user-select: none;
+  z-index: 2;
+  overflow: hidden;
+  display: none;
+  inset: var(--oi-top, 78px) 0 0 var(--oi-start, 260px);
+}
+:root[data-originium] #originium-ambient {
+  display: block;
+}
+#originium-ambient::before,
+#originium-ambient::after {
+  content: '';
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+:root[data-oi-wall='on'] #originium-ambient::before {
+  display: block;
+  inset: 0;
+  background: var(--oi-art, none) center/cover no-repeat;
+  opacity: calc(var(--oi-opacity) * 0.18);
+  mask-image: linear-gradient(180deg, #000, transparent 98%);
+}
+:root[data-originium='ef'][data-oi-wall='on'] #originium-ambient::before {
+  background:
+    var(--oi-ship, none) 90% 18%/38% auto no-repeat,
+    var(--oi-contours, none) right top/58% auto no-repeat,
+    var(--oi-art, none) center/cover no-repeat;
+}
+:root[data-oi-emblem='on'] #originium-ambient::after {
+  display: block;
+  top: 24px;
+  right: 3.2%;
+  width: clamp(50px, 8vw, 125px);
+  height: 88px;
+  background: var(--oi-logo, none) center/contain no-repeat;
+  opacity: 0.22;
+}
+:root[data-originium]:has([data-turn-key], [data-markdown-text-style='assistant-message'])
+  #originium-ambient {
+  opacity: 0.32;
+}
+:root[data-originium]:has([data-settings-panel], [data-settings-search-entry], [role='dialog'])
+  #originium-ambient {
+  display: none;
+}
+@media (max-width: 700px) {
+  #originium-ambient::after {
+    height: 50px !important;
+    top: 12px !important;
+  }
+}
+@media print {
+  #originium-ambient,
+  #originium-lab-id,
+  #originium-picker,
+  #originium-meter {
+    display: none !important;
+  }
+}
+
+/* Some native palettes compute these tokens on the root when the system
+   appearance changes. Rebind the opaque surfaces as well as the text. */
+:root[data-originium] {
+  --color-background-control-opaque: var(--oi-panel) !important;
+  --color-background-control: var(--oi-panel) !important;
+  --color-surface-elevated: var(--oi-panel) !important;
+  --color-surface-elevated-secondary: var(--oi-raise) !important;
+  --color-surface-canvas: var(--oi-base) !important;
+  --app-color-background-editor-opaque: var(--oi-panel) !important;
+  --app-color-background-editor: var(--oi-panel) !important;
+  --app-color-background-card: var(--oi-panel) !important;
+  --color-token-dropdown-background: var(--oi-panel) !important;
+  --color-token-dropdown-foreground: var(--oi-text) !important;
+  --color-codex-application-menu: var(--oi-panel) !important;
+  --color-codex-application-menu-selection: var(--oi-raise) !important;
+  --app-shell-sidebar-popover-background: var(--oi-panel) !important;
+  --app-shell-sidebar-docked-background: var(--oi-sidebar) !important;
+  --color-background-composer-action-bar: var(--oi-raise) !important;
+  --color-background-composer-surface: var(--oi-panel) !important;
+  --composer-background-color: var(--oi-panel) !important;
+  --color-background-primary-solid: var(--oi-hot) !important;
+  --color-background-primary-solid-hover: color-mix(
+    in srgb,
+    var(--oi-hot) 90%,
+    var(--oi-text)
+  ) !important;
+  --color-background-primary-solid-active: var(--oi-hot) !important;
+  --color-text-primary-solid: var(--oi-on) !important;
+  --color-text-inverse: var(--oi-on) !important;
+  --color-background-secondary-soft: var(--oi-raise) !important;
+  --color-background-secondary-soft-hover: color-mix(
+    in srgb,
+    var(--oi-raise) 85%,
+    var(--oi-text)
+  ) !important;
+  --color-background-secondary-soft-active: var(--oi-raise) !important;
+  --color-background-secondary-ghost-hover: color-mix(
+    in srgb,
+    var(--oi-text) 9%,
+    transparent
+  ) !important;
+  --color-background-primary-ghost-hover: color-mix(
+    in srgb,
+    var(--oi-text) 9%,
+    transparent
+  ) !important;
+  --app-color-background-button-secondary-hover: var(--oi-raise) !important;
+  --app-color-background-button-secondary-active: var(--oi-raise) !important;
+  --color-token-list-hover-background: var(--oi-raise) !important;
+  --color-token-list-active-selection-background: var(--oi-raise) !important;
+  --bg-elevated-primary: var(--oi-panel) !important;
+  --bg-elevated-secondary: var(--oi-raise) !important;
+  --oi-hover: color-mix(in srgb, var(--oi-hot) 12%, var(--oi-panel));
+}
+:root[data-originium]
+  :is(
+    [role='menu'],
+    [role='listbox'],
+    [data-menu-overlay-surface],
+    [data-radix-menu-content],
+    [data-radix-popper-content-wrapper] [role='dialog'],
+    [data-base-ui-portal] [role='dialog'],
+    .composer-surface-chrome
+  ) {
+  background-color: var(--oi-panel) !important;
+  color: var(--oi-text) !important;
+  border-color: var(--oi-line) !important;
+}
+:root[data-originium]
+  :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']):not(
+    [aria-disabled='true']
+  ):is(:hover, :focus-visible, [data-highlighted], [data-active='true']) {
+  background-color: var(--oi-hover) !important;
+  color: var(--oi-text) !important;
+}
+:root[data-originium] :is(.bg-primary-solid, .bg-primary-solid:hover).text-primary-solid {
+  color: var(--oi-on) !important;
+  background-color: var(--oi-hot) !important;
+}
+:root[data-originium]
+  :is(
+    [data-window-titlebar],
+    [data-app-shell-titlebar-strip],
+    [data-app-shell-application-menu-bar]
+  )
+  button:is(
+    [aria-label*='inimize'],
+    [aria-label*='aximize'],
+    [aria-label*='estore'],
+    [aria-label='Close']
+  ) {
+  color: var(--oi-text) !important;
+}
+:root[data-originium] [data-composer-body] .ProseMirror {
+  color: var(--oi-text) !important;
+  caret-color: var(--oi-hot);
+}
+
+:root[data-originium='ri'] #originium-ambient {
+  --oi-art: var(--oi-ri, none);
+  --oi-logo: var(--oi-ri-mark, none);
+}
+:root[data-originium='rl'] #originium-ambient {
+  --oi-art: var(--oi-rl, none);
+  --oi-logo: var(--oi-rl-mark, none);
+}
+:root[data-originium='ef'] #originium-ambient {
+  --oi-art: var(--oi-ef, none);
+  --oi-logo: var(--oi-ef-mark, none);
+}
+
+:root[data-originium] {
+  --color-text-user-message: var(--oi-text) !important;
+  --user-message-text-color: var(--oi-text) !important;
+  --user-message-background-color: var(--oi-raise) !important;
+  --color-background-user-message: var(--oi-raise) !important;
+}
+:root[data-originium]
+  :is(
+    [data-user-message-bubble],
+    .bg-user-message,
+    [data-message-author-role='user'] .user-message-bubble-color
+  )
+  :is(span, p, div):not(pre *, code *, [role='button'] *) {
+  color: var(--oi-text) !important;
+}
+:root[data-originium] :is(.text-user-message, .bg-user-message) {
+  color: var(--oi-text) !important;
+  background-color: var(--oi-raise) !important;
+}
+
+:root[data-originium]
+  :is(
+    [data-chatgpt-assistant-response],
+    [data-chatgpt-selection-conversation-id],
+    [data-markdown-text-style='assistant-message'],
+    [data-message-author-role='assistant']
+  )
+  :is(p, span, li, blockquote, strong, em, div, th, td, h1, h2, h3, h4):not(
+    pre *,
+    code *,
+    a *,
+    [role='button'] *,
+    button *,
+    [data-dil-visual-slot] *
+  ) {
+  color: var(--oi-text) !important;
+}
+:root[data-originium]
+  :is([data-markdown-text-style='assistant-message'], [data-chatgpt-assistant-response])
+  a {
+  color: var(--oi-hot) !important;
+  text-decoration: underline;
+}
+
+/* The composer and prompt bubbles intentionally keep their native radius, shadow and geometry. */
+
+:root[data-originium] [data-app-shell-titlebar] [data-app-shell-header-toolbar] {
+  color: var(--oi-text);
+}
+:root[data-originium='rl'] :is([data-sidebar-navigation-root], [data-settings-panel]) button {
+  font-family: 'OI Outfit', 'Segoe UI Variable', sans-serif;
+}
+:root[data-originium='ri'] [data-settings-panel] h2 {
+  font-family: 'OI Barlow', 'Segoe UI Variable', sans-serif;
+  letter-spacing: 0.04em;
+}
+:root[data-originium]
+  [data-sidebar-navigation-root]
+  :is([data-sidebar-nav-list], [role='navigation']) {
+  font-size: 13px;
+}

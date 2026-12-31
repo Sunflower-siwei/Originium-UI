@@ -1,0 +1,14 @@
+{
+  "name": "originium-ui",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Four removable interface themes and per-message throughput for a separate Windows ChatGPT + Codex lab profile",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/core.test.mjs",
+    "test:ui": "node test/surfaces.cjs",
+    "check": "node desktop/run.cjs --check --offline",
+    "start": "node desktop/run.cjs",
+    "test:online": "node desktop/run.cjs --probe"
+  }
+}
