@@ -3,13 +3,27 @@ const fs = require('node:fs'),
   path = require('node:path');
 const { launch } = require('./pipe.cjs'),
   { make } = require('./profile.cjs');
-const { assemble } = require('./bundle.cjs'),
+const { assemble, startupSource } = require('./bundle.cjs'),
   { vocab, prepare } = require('./prepare.cjs');
 const { newOutputs } = require('./observed.cjs'),
   { readLimits } = require('./quota.cjs');
 const root = path.resolve(__dirname, '..'),
   home = path.join(root, '.lab-private');
 const flags = new Set(process.argv.slice(2));
+// This runs only in the private LAB child. Read the three motion choices
+// needed for the loader, leaving the rest of the profile in the renderer.
+function labStartup() {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem('originium-lab.v1'));
+  } catch {}
+  const look = ['original', 'ri', 'rl', 'ef'].includes(saved?.look) ? saved.look : 'original';
+  return {
+    look,
+    allowStartupMotion: saved?.allowStartupMotion === true,
+    choices: { [look]: { startup: saved?.choices?.[look]?.startup !== false } },
+  };
+}
 async function run() {
   if (!flags.has('--offline')) {
     try {
@@ -78,6 +92,8 @@ function serve(spec, code, opts = {}) {
     pending = false,
     failed = false;
   let timer;
+  let booted = false;
+  const bootSkipped = new Set();
   const end = () => {
     if (closing) return;
     closing = true;
@@ -119,6 +135,13 @@ function serve(spec, code, opts = {}) {
       }
       let needed = false;
       for (const id of ids) {
+        if (!ever && !booted && !bootSkipped.has(id) && Date.now() - started < 15000) {
+          const prefs = await app.isolated(id, '(' + labStartup.toString() + ')()');
+          const src = prefs && startupSource(prefs);
+          const result = src ? await app.isolated(id, src) : 'skip';
+          if (result === true) booted = true;
+          else if (result === 'skip') bootSkipped.add(id);
+        }
         const check = await app.isolated(id, badge);
         if (!check?.lab || !check.shell) {
           if (check?.lab) {
@@ -130,13 +153,7 @@ function serve(spec, code, opts = {}) {
         if (!(await app.isolated(id, '!!globalThis.originium'))) {
           const ok = await app.isolated(id, code.init);
           if (!ok?.attached) continue;
-          if (!ever) {
-            ever = true;
-            await app.isolated(
-              id,
-              '(()=>{ const {picker,startup}=globalThis.originium; return startup.play(picker.look,{enabled:picker.options.startup,allowMotion:picker.allowStartupMotion}); })()',
-            );
-          }
+          ever = true;
           console.log('Originium loaded in the isolated desktop. Settings > Appearance.');
         }
         const flags = await app.isolated(
@@ -164,7 +181,8 @@ function serve(spec, code, opts = {}) {
       if (!failed && !closing && !app.done) console.warn('Desktop not ready, retrying locally.');
       failed = true;
     }
-    if (!app.done && !closing) timer = setTimeout(step, ever ? 950 : 180);
+    const fast = !booted && !bootSkipped.size && Date.now() - started < 6000;
+    if (!app.done && !closing) timer = setTimeout(step, ever ? 950 : fast ? 12 : 105);
   }
   console.log('LAB / ISOLATED. Type Q then Enter here to end this copy.');
   step();

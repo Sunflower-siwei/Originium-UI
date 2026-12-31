@@ -2,7 +2,13 @@
 
 ## Desktop
 
-The launcher verifies a pinned Windows build and copies it into a dedicated directory under the project. It passes separate desktop user data, home, browser, SQLite and temporary paths to the child. It does not modify ASAR files, register a protocol handler or attach to an existing process. The copy is an unpackaged Windows process, so Store updates, Windows App SDK dependencies and other integrations may differ from an installed package.
+The LAB launcher verifies a pinned Windows build and copies it into a dedicated directory under the project. It passes separate desktop user data, home, browser, SQLite and temporary paths to the child. The copy is an unpackaged Windows process, so Store updates, Windows App SDK dependencies and other integrations may differ from an installed package.
+
+The optional Windows launcher uses the installed package and the current user's normal profile. It checks the registered Store package, the bundled runtime and its own embedded resources. The Node controller validates the execution alias, profile and application files, then checks the identity of its child before installing the UI. A failed preflight can send startup back to the official AppsFolder entry. Neither mode rewrites ASAR files, registers a protocol handler or attaches a debugging pipe to an existing process.
+
+The installer owns a directory in local application data and three shortcuts marked with an installation identifier. Window grouping applies the shortcut identity only to a verified enhanced child. Explorer controls pinning. The launcher never edits Explorer's pin database. Restore marks the installation inactive, releases the grouping property where possible, asks Windows to remove owned pins and checks embedded file hashes before removing its code. Keep the matching restore kit in its original location. The official installation and its Store update path remain separate.
+
+In installed mode the controller stores a small allowlist of per-theme preferences, an installation identifier and status in the enhancement directory. A locally requested diagnostic can also save numerical samples there for a limited run. Normal launches do not enable it. The renderer removes the enhancement if the controller heartbeat expires. LAB keeps its preferences in the copy's local storage.
 
 The parent owns a Chromium debugging pipe inherited by that child. There is no HTTP listener for the layer. Only the top-level local `app://-/index.html` shell qualifies for the isolated JavaScript world. No extension is installed into a browser. This is powerful local instrumentation. A malicious change to the launcher could misuse its access, so review a trusted copy and avoid running unreviewed forks with a signed-in account.
 
@@ -12,16 +18,16 @@ The interface picker mounts beside the original appearance rows. A DOM observer 
 
 ## Motion
 
-The launcher plays the chosen scene once in the first eligible app shell. It waits briefly for an initially hidden window. A later tab or theme change will not retrigger the scene. Each scene has a separate shadow root, a bounded CSS animation and a cleanup timer. A click, key press or loss of visibility ends playback. The preview uses the same module and artwork as the desktop overlay.
+The first eligible local shell can show a lightweight scene over its startup loader. Only the selected mark and relevant fonts are sent early. An existing warning, modal or password field takes priority. The overlay masks the native logo while present and hands off to the themed shell when it is ready. A click or Escape skips remaining animation. There is a watchdog for stalled loads. When the loader has already disappeared the launcher skips the scene. Theme switches do not replay it. Settings previews have their own cleanup and input handlers.
 
-The default follows reduced motion. A user can explicitly allow just the startup scenes when that preference is active. The separate `--full-motion` launch option passes Chromium's `--force-prefers-no-reduced-motion` to the newly created lab process. That choice can affect other UI in that process, including model picker effects. It leaves Windows settings, the installed client and its shortcuts untouched. Account eligibility and the selected model still determine which controls the client offers.
+LAB follows reduced motion by default and can allow just the startup scenes. LAB with `--full-motion` and the current-profile launcher pass Chromium's `--force-prefers-no-reduced-motion` to the new process. This can affect other UI in that process, including model picker effects. The Windows preference is unchanged. Account eligibility and the selected model still determine which controls the client offers.
 
 ## Measurements
 
 1. With Token speed enabled, the renderer observes the latest visible assistant response. It does not estimate from an entire context window or a whole assistant turn. The view updates on a one-second timer. Background suspension can interrupt it.
-2. Codex completion records in the copy's recent rollout files supply message timings and content token totals. A SHA-256 digest of the thread, turn and item keys must match the visible response. A record from another conversation cannot finalize the active meter.
+2. Codex completion records in the selected profile's recent rollout files supply message timings and content token totals. A SHA-256 digest of the thread, turn and item keys must match the visible response. A record from another conversation cannot finalize the active meter.
 3. ChatGPT can change the DOM element and search-unit key while committing the final reply. The tracker reconciles the active conversation and visible content before showing EST AVG. A visible estimate depends on rendering, Markdown and tokenizer behaviour.
-4. With Usage limit enabled, an independent `account/rateLimits/read` call normally runs every three minutes and the isolated rollout reader can supply newer values between reads. Windows are displayed as remaining percentages. A stale or expired window is withheld. The interface does not deduct quotas by itself. The wire key `codex` identifies the returned rate-limit bucket. On plans with shared usage this allowance covers eligible work across both ChatGPT and Codex.
+4. With Usage limit enabled, an independent `account/rateLimits/read` call normally runs every three minutes and the corresponding profile's rollout reader can supply newer values between reads. Windows are displayed as remaining percentages. A stale or expired window is withheld. The interface does not deduct quotas by itself. The wire key `codex` identifies the returned rate-limit bucket. On plans with shared usage this allowance covers eligible work across both ChatGPT and Codex.
 5. The optional protocol test creates its own ephemeral thread. That stream is separate from a conversation already open in a different client. No background prompt is submitted by the normal launcher.
 
 The registration and rendering structures are version-specific. This project does not claim an official desktop extension API.

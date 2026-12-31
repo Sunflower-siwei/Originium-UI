@@ -7,7 +7,10 @@ const root = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const sha = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
 const digest = '446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d';
-function assemble(folder = path.join(root, 'local-art'), { allowStartupMotion = false } = {}) {
+function assemble(
+  folder = path.join(root, 'local-art'),
+  { allowStartupMotion = false, preferences } = {},
+) {
   const file = path.join(folder, 'o200k_base.tiktoken'),
     table = fs.existsSync(file) ? fs.readFileSync(file) : null;
   if (table && sha(table) !== digest) throw Error('Unexpected o200k_base vocabulary.');
@@ -40,6 +43,7 @@ function assemble(folder = path.join(root, 'local-art'), { allowStartupMotion = 
         ' format("woff2");font-display:swap;}';
   }
   const assets = {
+    preferences,
     allowStartupMotion: allowStartupMotion === true,
     art,
     theme: vars + read('src/themes.css'),
@@ -65,4 +69,35 @@ function assemble(folder = path.join(root, 'local-art'), { allowStartupMotion = 
     art: Object.keys(art).length,
   };
 }
-module.exports = { assemble, digest };
+function startupSource(prefs, folder = path.join(root, 'local-art')) {
+  const look = prefs?.look;
+  if (!['original', 'rl', 'ri', 'ef'].includes(look) || prefs.choices?.[look]?.startup === false)
+    return null;
+  // Only carry the selected logo and fonts to the first frame. The tokenizer,
+  // quota reader, actual UI and full wallpapers still wait for a verified view.
+  const marks = {},
+    art = motionMarks(folder);
+  if (art[look]) marks[look] = art[look];
+  if (look === 'ef') marks.wordmark = art.wordmark;
+  const font = (family, file) =>
+    '@font-face{font-family:"' +
+    family +
+    '";src:url(data:font/woff2;base64,' +
+    fs.readFileSync(path.join(root, 'assets', file + '.woff2')).toString('base64') +
+    ') format("woff2");font-display:swap;}';
+  const fonts =
+    (look === 'ri' ? font('OI Barlow', 'barlow-condensed') : '') +
+    (look === 'original' ? '' : font('OI Outfit', 'outfit'));
+  const source = read('src/startup.mjs')
+    .split('export function createStartup(')[0]
+    .replace(/^export /gm, '');
+  const options = {
+    look,
+    css: read('src/startup.css'),
+    marks,
+    fonts,
+    allowMotion: prefs.allowStartupMotion !== false,
+  };
+  return '(()=>{\n' + source + '\nreturn beginDesktopStartup(' + JSON.stringify(options) + ');})()';
+}
+module.exports = { assemble, digest, startupSource };

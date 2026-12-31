@@ -33,6 +33,13 @@ function launch(spec, onExit = () => {}) {
   )
     throw Error('Refusing unscoped launch.');
   for (const f of [exe, root, data, cwd, codex, env.HOME, env.TMP]) inLab(f, base);
+  return openPipe(spec, onExit, true);
+}
+function launchInstalled(spec, onExit = () => {}) {
+  require('./selection.cjs').guard(spec);
+  return openPipe(spec, onExit, false);
+}
+function openPipe({ exe, env, cwd, args }, onExit, lab) {
   const p = spawn(exe, [...args, '--remote-debugging-pipe'], {
     env,
     cwd,
@@ -49,7 +56,11 @@ function launch(spec, onExit = () => {}) {
     for (const h of pending.values()) h.reject(Error('pipe closed'));
     pending.clear();
   };
-  p.once('error', fail);
+  p.once('error', () => {
+    done = true;
+    fail();
+  });
+  if (!p.pid || !p.stdio?.[3] || !p.stdio?.[4]) throw Error('Child not started');
   p.once('exit', (code, signal) => {
     done = true;
     fail();
@@ -71,7 +82,8 @@ function launch(spec, onExit = () => {}) {
     }
   });
   function send(method, params = {}, sessionId) {
-    if (done || p.stdio[3].destroyed) return Promise.reject(Error('pipe unavailable'));
+    if (done || p.stdio[3].destroyed || !p.stdio[3].writable)
+      return Promise.reject(Error('pipe unavailable'));
     const id = ++n;
     return new Promise((yes, no) => {
       const tm = setTimeout(() => {
@@ -101,7 +113,7 @@ function launch(spec, onExit = () => {}) {
   }
   async function isolated(id, source) {
     if (!sessions.has(id)) {
-      if (!(await targets()).includes(id)) throw Error('Not a lab shell.');
+      if (!(await targets()).includes(id)) throw Error('Not an app shell.');
       const { sessionId } = await send('Target.attachToTarget', { targetId: id, flatten: true });
       sessions.set(id, sessionId);
     }
@@ -110,7 +122,7 @@ function launch(spec, onExit = () => {}) {
     if (!isShell(frame.url)) throw Error('Document changed.');
     const { executionContextId } = await send(
       'Page.createIsolatedWorld',
-      { frameId: frame.id, worldName: 'OriginiumLab' },
+      { frameId: frame.id, worldName: lab ? 'OriginiumLab' : 'OriginiumDesktop' },
       sid,
     );
     const expr =
@@ -134,20 +146,34 @@ function launch(spec, onExit = () => {}) {
     return out.result.value;
   }
   function close() {
-    if (done) return;
+    if (!lab || done) return;
     send('Browser.close').catch(() => {});
     setTimeout(() => {
       if (!done && p.exitCode === null && !p.killed) p.kill();
     }, 8000).unref();
   }
+  async function detach() {
+    for (const sessionId of sessions.values()) {
+      try {
+        await send('Target.detachFromTarget', { sessionId });
+      } catch {}
+    }
+    sessions.clear();
+  }
+  function disconnect() {
+    p.stdio[3]?.end();
+    p.stdio[4]?.destroy();
+    p.unref();
+    fail();
+  }
   return {
     targets,
     isolated,
-    close,
+    ...(lab ? { close } : { detach, disconnect }),
     pid: p.pid,
     get done() {
       return done;
     },
   };
 }
-module.exports = { launch, isShell, inLab };
+module.exports = { launch, launchInstalled, isShell, inLab };
