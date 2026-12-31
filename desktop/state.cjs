@@ -16,7 +16,7 @@ function normalize(raw) {
   for (const theme of themes) {
     const o = v?.choices?.[theme],
       flags = {};
-    for (const k of ['startup', 'background', 'emblem', 'speed', 'usage'])
+    for (const k of ['startup', 'background', 'emblem', 'speed', 'usage', 'context', 'glass'])
       if (typeof o?.[k] === 'boolean') flags[k] = o[k];
     for (const k of ['opacity', 'emblemOpacity'])
       if (Number.isFinite(o?.[k])) flags[k] = Math.min(100, Math.max(0, Math.round(o[k])));
@@ -95,7 +95,7 @@ function stateAt(root) {
         return null;
       const expires = Math.min(deadline, start + 2700000);
       const record = {
-        release: '0.4.5.1',
+        release: '0.4.5.4',
         pid,
         started: start,
         enabled: true,

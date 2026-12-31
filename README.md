@@ -1,6 +1,6 @@
 # Originium UI
 
-为 Windows 桌面版 ChatGPT 和 Codex 提供四套界面。在原生 **Settings → Appearance → Interface theme** 中切换主题，两种输入框保留各自的原生圆角。**0.4.5.1** 提供两种入口，可以先用独立 LAB 试用，也可以在本机构建支持一键还原的增强启动器。
+为 Windows 桌面版 ChatGPT 和 Codex 提供四套界面。在原生 **Settings → Appearance → Interface theme** 中切换主题，两种输入框保留各自的原生圆角。**0.4.5.4** 新增对话上下文读数和可选毛玻璃，改善进度文字、浮层、图表、表格与代码的可读性。可以先用独立 LAB 试用，也可以在本机构建支持一键还原的增强启动器。
 
 ![四套启动画面，均使用公开版内置图形](assets/startup.png)
 
@@ -11,7 +11,9 @@
 | Rhine Lab · 莱茵科技 | 暖白底色，绿色分隔与轻量标签 | `#1B654F` | 轨道展开 · 1.60 s |
 | 终末地工业 | 石墨底色，中文增强控件 | `#F6FC26` | 白色徽标与黄色进度线 · 1.55 s |
 
-每套自定义主题可以分别开关背景、徽记、Token speed 和 Usage limit。背景与徽记各有一个 0–100 的强度滑块，阅读时会自动降低装饰强度。仪表位于会话标题行，按整个窗口水平居中。空间不足时先精简标签，再隐藏仪表，给原生控件留出位置。
+每套自定义主题可以分别开关背景、徽记、毛玻璃、Token speed、Usage limit 和 Context。背景与徽记各有一个 0–100 的强度滑块，阅读时会自动降低装饰强度。仪表位于会话标题行，按整个窗口水平居中。空间不足时先精简标签，再隐藏仪表，给原生控件留出位置。
+
+**Frosted glass / 毛玻璃** 默认关闭。打开后只柔化输入框、菜单和顶部信息条背后的内容，保留原生输入框圆角。高对比度或强制颜色模式下自动使用实色。
 
 **公开源码默认使用纯色和内置图形。** 游戏背景、标志和字标由使用者按[素材说明](local-art/README.md)在本机提供。原生菜单沿用客户端的语言。
 
@@ -58,6 +60,10 @@
 | AVG | Codex 完成消息的线程、轮次和消息标识都匹配时，使用服务端内容 token 数及其起止时间。 |
 | EST AVG | 普通 ChatGPT 回复或缺少可匹配计数时，按可见文本和观测时长估算。 |
 | Usage limit | 通过对应配置的 App Server 读取账户返回的窗口，通常每三分钟刷新，也会接收本地会话的限额更新。只展示有效的剩余额度。 |
+| Context · used | 当前对话已使用的上下文比例。Codex 能匹配到当前会话时读取最近一次用量和窗口上限，空间充足时显示两者的 token 数。如客户端只提供百分比，就单独显示百分比。 |
+| Context · EST | 普通 ChatGPT 缺少原生读数时，在本机估算已加载的用户与助手文字。只显示 token 数，分批计算时用 ≥ 标识。 |
+
+窄窗下 Context 缩写为 CTX。无有效计数时显示横线。估算受客户端加载范围、富文本和分词方式影响，不包括输入草稿、隐藏推理、未加载历史、附件原文和图片。切换会话或压缩上下文后，数字可能减小。Context 显示已用量，Usage limit 显示剩余额度。
 
 使用[共享额度](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits)的账户在 ChatGPT 和 Codex 中看到同一份余额。窗口以账户实际返回值为准，仪表不会将余额换算成剩余消息数。
 
@@ -67,13 +73,13 @@
 
 - LAB 在 `.lab-private/` 内新建副本、用户配置、会话和缓存。增强启动器将增强层和偏好放在 `%LOCALAPPDATA%\OriginiumUI`，使用客户端原有的用户配置。两种入口都只连接自己启动的子进程。
 - 请勿提交或分享运行目录、构建包、登录信息和本地素材。分享源码时请使用 Git 追踪的文件。
-- 客户端负责自己的登录和持久化。增强层只在页面内处理用于测速的文本，向界面传递匹配所需的摘要、计数、计时和额度。项目不提供遥测收集服务。
+- 客户端负责自己的登录和持久化。测速和普通聊天的上下文估算在页面内处理文字。Codex 上下文通过线程摘要匹配当前配置下的本地会话文件，向界面返回匹配摘要、计数和上限。关闭 Context 即停止这项查询。项目不提供遥测收集服务。
 - 本仓库没有 OpenAI 客户端二进制、游戏美术、账号凭据、会话记录或个人截图。作品名称、标识和字体归各自权利人所有。本项目与 OpenAI、鹰角网络没有官方关联。
 
 ## 验证与开发
 
 ```powershell
-node --test test/core.test.mjs test/desktop.test.mjs
+node --test test/core.test.mjs test/desktop.test.mjs test/context.test.mjs
 node desktop/run.cjs --check --offline
 ```
 
@@ -81,4 +87,4 @@ node desktop/run.cjs --check --offline
 
 ## English
 
-Use **Start-Lab.cmd** for an isolated local copy, or build the optional current-profile launcher with `& .\windows\build.ps1` on the pinned Windows build above. Both support **Settings → Appearance → Interface theme**, centered streaming metrics and four individually switchable startup scenes. The lab follows system motion preferences by default. The optional launcher enables full motion for its own client process. Keep the entire `artifacts\windows` folder in place after running `Install.cmd`, and use its `Restore-Original.cmd` to uninstall. Store updates can disable the enhancement until a new build is verified. Bring your own licensed artwork for local use. Review the code before using a signed-in account.
+Use **Start-Lab.cmd** for an isolated local copy, or build the optional current-profile launcher with `& .\windows\build.ps1` on the pinned Windows build above. Both support **Settings → Appearance → Interface theme**, centered speed, usage and context indicators, optional frosted glass and four individually switchable startup scenes. The lab follows system motion preferences by default. The optional launcher enables full motion for its own client process. Keep the entire `artifacts\windows` folder in place after running `Install.cmd`, and use its `Restore-Original.cmd` to uninstall. Store updates can disable the enhancement until a new build is verified. Bring your own licensed artwork for local use. Review the code before using a signed-in account.

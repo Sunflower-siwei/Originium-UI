@@ -158,20 +158,24 @@ function serve(spec, code, opts = {}) {
         }
         const flags = await app.isolated(
           id,
-          '(()=>{const x=globalThis.originium.picker;return {custom:x.look!=="original",usage:x.options.usage,speed:x.options.speed}})()',
+          '(()=>{const x=globalThis.originium.picker;return {custom:x.look!=="original",usage:x.options.usage,speed:x.options.speed,context:x.options.context?globalThis.originium.hud.contextRequest():null}})()',
         );
         if (!flags?.custom) continue;
         if (flags.usage) {
           needed = true;
           pollQuota();
         }
-        const observed = flags.usage || flags.speed ? outputs() : {};
+        const observed =
+          flags.usage || flags.speed || flags.context
+            ? outputs(flags.context, !!(flags.usage || flags.speed))
+            : {};
         if (flags.usage && observed.quota && (!quota || observed.quota.at >= quota.at))
           quota = observed.quota;
         const data = {
           clear: !flags.usage || !quota,
           quota: flags.usage ? quota : null,
           messages: flags.speed ? observed.messages : [],
+          context: observed.context ?? null,
         };
         await app.isolated(id, 'globalThis.originium.hud.feed(' + JSON.stringify(data) + ')');
       }

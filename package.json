@@ -1,12 +1,12 @@
 {
   "name": "originium-ui",
-  "version": "0.4.5+1",
-  "desktopVersion": "0.4.5.1",
+  "version": "0.4.5+4",
+  "desktopVersion": "0.4.5.4",
   "private": true,
   "description": "Four Windows desktop themes and live output metrics for ChatGPT and Codex, with a standalone LAB and an optional reversible launcher",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test test/core.test.mjs test/desktop.test.mjs",
+    "test": "node --test test/core.test.mjs test/desktop.test.mjs test/context.test.mjs",
     "preview": "node lab/preview.cjs",
     "test:ui": "node test/surfaces.cjs",
     "check": "node desktop/run.cjs --check --offline",

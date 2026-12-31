@@ -11,6 +11,9 @@ const expected = {
   jsx: '7514874ea97a1a3342e76756d5db8b960aa0698935767d9176f1c96d85727e17',
   dom: 'fc9637036db25f1555c177a121d1b9a3da336ad56629b5125d83c152b6fbebe2',
   css: '0a034f7bde494e421a7230b9dc4740dfa463b01d020e6ec926623a1f5752a728',
+  activity: '2286756761f603adfaccf56f8cb3a4d4df2d1ea1ef5b2f3a4b8c4771f9c2277f',
+  cards: 'd2bba3fb496b40b65831c454cc97c944b3de069a9ea7439a907b4c4a3b0f07b9',
+  code: 'b13e4ea82f384d55f74f5b58853d0467c4ab543df156cb27eb14baed99ce46d9',
 };
 const origin = 'https://isolated.codex.test';
 async function isolate(opts = {}) {

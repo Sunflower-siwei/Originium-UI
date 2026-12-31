@@ -147,3 +147,42 @@ export function limits(quota, now) {
   }
   return result;
 }
+
+export function contextLabel(value) {
+  function short(n, partial = false) {
+    if (n < 1000) return String(n);
+    if (partial)
+      return n < 1000000 ? Math.floor(n / 100) / 10 + 'k' : Math.floor(n / 10000) / 100 + 'M';
+    if (n < 999950) return Number((n / 1000).toFixed(1)) + 'k';
+    return Number((n / 1000000).toFixed(2)) + 'M';
+  }
+  if (value?.mode === 'est' && Number.isSafeInteger(value.count) && value.count > 0) {
+    const prefix = value.partial ? '≥' : '';
+    return {
+      tag: 'EST',
+      main: prefix + short(value.count, value.partial),
+      detail: '',
+      label:
+        'Context estimate, ' +
+        (value.partial ? 'at least ' : '') +
+        value.count +
+        ' loaded text tokens. Model limit unavailable.',
+    };
+  }
+  if (
+    ['count', 'native'].includes(value?.mode) &&
+    Number.isInteger(value.percent) &&
+    value.percent >= 0 &&
+    value.percent <= 100
+  ) {
+    const full = value.mode === 'count';
+    const desc = full ? ', ' + value.used + ' of ' + value.limit + ' tokens' : '';
+    return {
+      tag: '',
+      main: value.percent + '%',
+      detail: full ? short(value.used) + ' / ' + short(value.limit) : '',
+      label: 'Context, ' + value.percent + '% used' + desc,
+    };
+  }
+  return { tag: '', main: '—', detail: '', label: 'Context unavailable' };
+}

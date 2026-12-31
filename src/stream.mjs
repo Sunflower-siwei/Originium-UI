@@ -222,3 +222,372 @@ export function streamTracker(counter, doc = document) {
     },
   };
 }
+
+// Local estimate of user + assistant text currently mounted in the main chat.
+// No network, storage, independent timer, or assumption about a model's limit.
+export function createChatContext(counter, doc = document) {
+  const lane = '[data-chatgpt-conversation-selection-target]';
+  const primary =
+    '[data-user-message-bubble],[data-chatgpt-assistant-response],[data-chatgpt-selection-conversation-id][data-chatgpt-selection-message-id],[data-message-author-role="user"],[data-message-author-role="assistant"]';
+  const fallback =
+    '[data-markdown-text-style="assistant-message"],[data-markdown-text-tone="user-message"]';
+  const rows = primary + ',' + fallback;
+  const exclude = [
+    'aside,nav,header,footer,dialog,form,input,textarea,select,button,script,style,noscript,template,svg,canvas,.sr-only,.visually-hidden',
+    '[role="complementary"],[role="navigation"],[role="dialog"],[role="button"],[role="status"],[role="progressbar"],[role="toolbar"],[role="tooltip"]',
+    '[hidden],[aria-hidden="true"],[inert],[contenteditable]:not([contenteditable="false"]),.ProseMirror',
+    '[data-sidebar-navigation-root],[data-side-chat],[data-side-chat-root],[data-settings-panel],[data-thread-scroll-footer],[data-composer-body],[data-app-shell-titlebar]',
+    '[data-turn-activity-window],[data-turn-disclosure-button],[data-turn-recap],[data-thread-find-skip],[data-turn-summary-slot],[data-activity-disclosure]',
+    '[data-tool-call],[data-tool-output],[data-tool-result],[data-message-author-role="tool"],[data-message-author-role="system"]',
+    '[data-markdown-copy="exclude"],[data-code-block-controls],[data-code-block-preview],[data-d-component="shimmer-text"],.loading-shimmer-pure-text',
+  ].join(',');
+  const view = doc.defaultView;
+  let scope,
+    index,
+    cache = new WeakMap(),
+    result = null,
+    dirty = true,
+    stopped = false;
+  function invalidate(records) {
+    for (const m of records) {
+      const child = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      // A streaming delta inside an indexed message leaves the other rows intact.
+      let host = child;
+      while (host && host !== scope && !cache.has(host)) host = host.parentElement;
+      const row = cache.get(host);
+      if (row) row.reset = true;
+      if (m.type !== 'attributes' && child?.closest(exclude)) continue;
+      if (!row && m.type === 'childList') {
+        // A recycled row may have changed while it was outside the observed pane.
+        for (const el of m.addedNodes)
+          if (el.nodeType === 1) {
+            cache.delete(el);
+            for (const inner of el.querySelectorAll(rows)) cache.delete(inner);
+          }
+      }
+      dirty = true;
+      if (!row || (m.type === 'attributes' && child === host)) index = null;
+    }
+  }
+  const observer = new view.MutationObserver(invalidate);
+  function watch(next) {
+    if (next === scope) return;
+    observer.disconnect();
+    scope = next;
+    index = null;
+    result = null;
+    cache = new WeakMap();
+    dirty = true;
+    if (scope)
+      observer.observe(scope, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: [
+          'hidden',
+          'aria-hidden',
+          'inert',
+          'style',
+          'class',
+          'contenteditable',
+          'role',
+          'data-message-author-role',
+          'data-chatgpt-conversation-selection-target',
+          'data-chatgpt-search-message-ids',
+          'data-message-id',
+          'data-content-search-unit-key',
+          'data-final-response',
+          'data-chatgpt-selection-message-id',
+          'data-markdown-text-style',
+          'data-markdown-text-tone',
+          'data-user-message-bubble',
+          'data-chatgpt-assistant-response',
+          'data-thread-find-skip',
+          'data-markdown-copy',
+        ],
+      });
+  }
+  function visible(el) {
+    if (!el || el.closest(exclude)) return false;
+    if (el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return true;
+    return view.getComputedStyle(el).display === 'contents' && visible(el.parentElement);
+  }
+  function mainChat() {
+    const main =
+      doc.querySelector('[data-app-shell-main-pane]') ||
+      doc.querySelector('main,[role="main"]') ||
+      doc.querySelector('[data-app-shell-page-surface]');
+    if (main && !visible(main)) return null;
+    if (main?.matches(lane)) return main;
+    const current =
+      ':is([aria-current="page"],[aria-current="true"],[data-app-action-sidebar-thread-active="true"])';
+    const selected = doc.querySelector(
+      current +
+        '[data-sidebar-archive-chatgpt-id],' +
+        current +
+        ' [data-sidebar-archive-chatgpt-id]',
+    );
+    const targets = Array.from((main || doc).querySelectorAll(lane)).filter(visible);
+    if (targets.length > 1)
+      return (
+        targets.find(
+          (t) =>
+            t.dataset.chatgptConversationSelectionTarget ===
+            selected?.dataset.sidebarArchiveChatgptId,
+        ) || null
+      );
+    if (targets.length) return targets[0];
+    if (!main) return null;
+    const marker =
+      '[data-chatgpt-assistant-response],[data-chatgpt-selection-conversation-id],[data-message-author-role="assistant"]';
+    const first = main.querySelector(marker);
+    if (first && (visible(first) || Array.from(main.querySelectorAll(marker)).some(visible)))
+      return main;
+    return selected ? main : null;
+  }
+  function messages() {
+    const seen = new Map();
+    for (const host of scope.querySelectorAll(rows)) {
+      if (host.parentElement?.closest(rows) || !visible(host)) continue;
+      const owner =
+        host.closest(
+          '[data-chatgpt-search-message-ids],[data-chatgpt-selection-message-id],[data-message-id]',
+        ) || host.closest('[data-content-search-unit-key],[data-chatgpt-search-unit-key]');
+      const d = owner?.dataset;
+      const key =
+        d?.chatgptSearchMessageIds?.trim().split(/\s+/, 1)[0] ||
+        d?.chatgptSelectionMessageId ||
+        d?.messageId ||
+        d?.contentSearchUnitKey ||
+        d?.chatgptSearchUnitKey;
+      const user = host.matches(
+        '[data-user-message-bubble],[data-message-author-role="user"],[data-markdown-text-tone="user-message"]',
+      );
+      const identity = key ? (user ? 'u:' : 'a:') + key : host;
+      if (!seen.has(identity) || host.hasAttribute('data-final-response')) seen.set(identity, host);
+    }
+    return Array.from(seen.values());
+  }
+  // A partially counted message retains only a DOM cursor and numeric state.
+  // A single huge preformatted block can never monopolize a refresh.
+  function advance(host, row, budget) {
+    let text = '';
+    let node = row.cursor;
+    while (node && budget.nodes > 0 && budget.chars > 1 && text.length < 2048) {
+      if ((budget.nodes & 63) === 0 && view.performance.now() >= budget.until) break;
+      budget.nodes--;
+      if (node.nodeType === 3) {
+        let size = Math.min(node.length - row.offset, budget.chars, 2048 - text.length);
+        if (
+          size &&
+          row.offset + size < node.length &&
+          /[\uD800-\uDBFF]/.test(node.substringData(row.offset + size - 1, 1))
+        )
+          size--;
+        text += node.substringData(row.offset, size);
+        budget.chars -= size;
+        row.offset += size;
+        if (row.offset < node.length) break;
+        row.offset = 0;
+      } else if (node.nodeType === 1 && !node.matches(exclude)) {
+        const css = view.getComputedStyle(node);
+        if (
+          css.display !== 'none' &&
+          css.visibility !== 'hidden' &&
+          css.contentVisibility !== 'hidden' &&
+          css.opacity !== '0'
+        ) {
+          if (text && /^(P|LI|TR|TH|TD|PRE|H[1-6]|BR|BLOCKQUOTE)$/.test(node.tagName)) {
+            text += '\n';
+            budget.chars--;
+          }
+          if (node.firstChild) {
+            node = node.firstChild;
+            continue;
+          }
+        }
+      }
+      while (node !== host && !node.nextSibling) node = node.parentNode;
+      node = node === host ? null : node.nextSibling;
+    }
+    row.cursor = node;
+    if (text.trim()) row.count += counter(text);
+  }
+  function sample() {
+    if (stopped || !counter || doc.hidden) return null;
+    watch(mainChat());
+    if (!scope) return null;
+    invalidate(observer.takeRecords());
+    if (!dirty) return result;
+    dirty = false;
+    index ||= messages();
+    const budget = { chars: 8192, nodes: 1200, until: view.performance.now() + 6 };
+    let count = 0;
+    for (const host of index) {
+      let row = cache.get(host);
+      if (!row || row.reset) {
+        row = { count: 0, cursor: host.firstChild, offset: 0 };
+        cache.set(host, row);
+      }
+      while (
+        row.cursor &&
+        budget.nodes > 0 &&
+        budget.chars > 1 &&
+        view.performance.now() < budget.until
+      )
+        advance(host, row, budget);
+      if (row.cursor) dirty = true;
+      count += row.count;
+    }
+    result = count > 0 ? { mode: 'est', count, partial: dirty } : null;
+    return result;
+  }
+  return {
+    sample,
+    remove() {
+      stopped = true;
+      watch(null);
+    },
+  };
+}
+
+// The desktop can expose a rounded percentage in the composer's native
+// accessibility label even when no local rollout exists. Restrict the lookup
+// to the main composer's status icon, never a percentage in the transcript.
+function nativeContext(scope) {
+  for (const icon of scope.querySelectorAll(
+    ':is([data-thread-scroll-footer], [data-composer-surface-variant]) [role=img][aria-label]',
+  )) {
+    if (
+      icon.closest(
+        '[data-user-message-bubble],[contenteditable=true],[data-side-chat],[aria-hidden=true],[hidden],[inert]',
+      ) ||
+      !icon.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    )
+      continue;
+    const match =
+      /^(?:context (?:window )?usage|上下文(?:窗口)?(?:用量|使用情况|使用量|使用率|占用率))\s*[:：]?\s*(\d{1,3})\s*[%％]$/i.exec(
+        icon.getAttribute('aria-label').trim(),
+      );
+    if (match && +match[1] <= 100) return Number(match[1]);
+  }
+  return null;
+}
+const threadPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+function contextTarget(doc) {
+  const shell = doc.querySelector(
+    '[data-app-shell-page-surface]:not([hidden],[inert],[aria-hidden=true])',
+  );
+  if (!shell) return {};
+  const main = shell.querySelector('[data-app-shell-main-pane]') || shell;
+  const native = nativeContext(main);
+  const selected = shell.querySelector(
+    '[data-sidebar-navigation-root] :is([aria-current="page"],[aria-current="true"],[data-app-action-sidebar-thread-active="true"]):is([data-sidebar-archive-thread-id],[data-sidebar-archive-chatgpt-id])',
+  );
+  const row = selected?.dataset.sidebarArchiveThreadId;
+  const nodes = main.querySelectorAll(
+    '[data-response-update-thread],[data-chatgpt-assistant-response],[data-chatgpt-selection-conversation-id]',
+  );
+  let current = null;
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    if (
+      n.closest(
+        '[data-sidebar-navigation-root],[data-side-chat],[data-side-chat-root],[hidden],[inert],[aria-hidden=true],dialog,[role=dialog]',
+      )
+    )
+      continue;
+    if (n.getClientRects().length || n.firstElementChild?.getClientRects().length) {
+      current = n;
+      break;
+    }
+  }
+  // If navigation has already selected another thread but the previous pane
+  // is still fading out, never attach the previous reading to the new page.
+  const chat = current?.closest(
+    '[data-chatgpt-assistant-response],[data-chatgpt-selection-conversation-id]',
+  );
+  if (
+    chat ||
+    (!current &&
+      (selected?.hasAttribute('data-sidebar-archive-chatgpt-id') ||
+        main.querySelector('[data-chatgpt-conversation-selection-target]')))
+  ) {
+    if (row) return {};
+    return { chat: true, native };
+  }
+  const shown = current?.dataset.responseUpdateThread;
+  if ((row && shown && row !== shown) || selected?.hasAttribute('data-sidebar-archive-chatgpt-id'))
+    return {};
+  const id = shown || row;
+  return { native, id: threadPattern.test(id || '') ? id.toLowerCase() : null };
+}
+export function contextMeter(counter, doc = document) {
+  let identity = null,
+    generation = 0,
+    request = null,
+    values = null,
+    estimate = null;
+  async function identify(id, ticket) {
+    if (!globalThis.crypto?.subtle) return;
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+    if (ticket !== generation) return;
+    const epoch =
+      id[14] === '7' ? Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16) : Date.now();
+    const day = Math.floor(epoch / 86400000);
+    request = {
+      key: Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join(''),
+      day:
+        day >= 19000 && day <= Math.floor(Date.now() / 86400000) + 2
+          ? day
+          : Math.floor(Date.now() / 86400000),
+    };
+  }
+  function sample() {
+    const { id, chat, native } = contextTarget(doc);
+    if ((id || null) !== identity) {
+      identity = id || null;
+      generation++;
+      request = values = null;
+      if (identity) identify(identity, generation).catch(() => {});
+    }
+    if (!chat && estimate) {
+      estimate.remove();
+      estimate = null;
+    }
+    if (identity && request && values?.key === request.key) {
+      const { used, limit } = values;
+      const percent = Math.round((100 * used) / limit);
+      if (native == null || percent === native) return { mode: 'count', used, limit, percent };
+    }
+    if (native != null) return { mode: 'native', percent: native };
+    if (!chat || !counter) return null;
+    estimate ||= createChatContext(counter, doc);
+    return estimate.sample();
+  }
+  function feed(input) {
+    if (input == null) values = null;
+    else if (
+      request &&
+      input.key === request.key &&
+      Number.isSafeInteger(input.used) &&
+      Number.isSafeInteger(input.limit) &&
+      input.limit > 0 &&
+      input.used >= 0 &&
+      input.used <= input.limit
+    )
+      values = { key: input.key, used: input.used, limit: input.limit };
+  }
+  return {
+    sample,
+    feed,
+    request: () => request,
+    remove() {
+      generation++;
+      identity = request = values = null;
+      estimate?.remove();
+      estimate = null;
+    },
+  };
+}

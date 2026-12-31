@@ -14,7 +14,7 @@ using System.Text.RegularExpressions;
 
 [assembly: AssemblyTitle("Originium UI")]
 [assembly: AssemblyProduct("Originium UI")]
-[assembly: AssemblyFileVersion("0.4.5.1")]
+[assembly: AssemblyFileVersion("0.4.5.4")]
 internal static class Originium {
  const string Product="Originium UI", MainName="Originium.exe";
  const string Family="OpenAI.Codex_2p2nqsd0c76g0";

@@ -5,6 +5,12 @@ const fs = require('node:fs'),
   { createHash } = require('node:crypto');
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const ids = { settings: 950469, display: 182679, react: 311944, jsx: 841797, dom: 542424 };
+const styles = {
+  css: 'c1686baad7bb.css',
+  activity: '7132d46ae795.css',
+  cards: '848c61bbb93e.css',
+  code: '900f986371e1.css',
+};
 function readOriginal(archive) {
   const fd = fs.openSync(archive, 'r');
   const grab = (pos, size) => {
@@ -20,11 +26,9 @@ function readOriginal(archive) {
     const web = JSON.parse(grab(16, h.readUInt32LE(12))).files.webview.files.assets.files;
     const pool = { ...web, ...web.async.files },
       map = {};
-    for (const name of [...Object.keys(ids), 'css']) {
+    for (const name of [...Object.keys(ids), ...Object.keys(styles)]) {
       const found = Object.keys(pool).find((k) =>
-        name === 'css'
-          ? k === 'c1686baad7bb.css'
-          : k.startsWith(ids[name] + '.') && k.endsWith('.js'),
+        styles[name] ? k === styles[name] : k.startsWith(ids[name] + '.') && k.endsWith('.js'),
       );
       if (!found)
         throw Error('Unrecognized desktop build. Expected 26.1218.14179.0. Missing ' + name);

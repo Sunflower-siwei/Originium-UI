@@ -4,8 +4,10 @@ const labels = { original: 'Original', ri: 'Rhodes Island', rl: 'Rhine Lab', ef:
 const initial = () => ({
   background: true,
   emblem: true,
+  glass: false,
   speed: true,
   usage: true,
+  context: true,
   opacity: 88,
   emblemOpacity: 34,
   startup: true,
@@ -30,8 +32,10 @@ export function enhance({
     original: {
       background: false,
       emblem: false,
+      glass: false,
       speed: false,
       usage: false,
+      context: false,
       opacity: 0,
       emblemOpacity: 0,
       startup: true,
@@ -49,7 +53,7 @@ export function enhance({
       if (!opt) continue;
       if (typeof opt.startup === 'boolean') choices[k].startup = opt.startup;
       if (k === 'original') continue;
-      for (const field of ['background', 'emblem', 'speed', 'usage'])
+      for (const field of ['background', 'emblem', 'speed', 'usage', 'context', 'glass'])
         if (typeof opt[field] === 'boolean') choices[k][field] = opt[field];
       for (const field of ['opacity', 'emblemOpacity'])
         if (Number.isFinite(opt[field]))
@@ -89,7 +93,7 @@ export function enhance({
       )
       .join('') +
     '</div><div class="enh-options">' +
-    ['background', 'emblem', 'speed', 'usage']
+    ['background', 'emblem', 'glass', 'speed', 'usage', 'context']
       .map(
         (k) =>
           '<button class="switch-line" data-option="' +
@@ -101,7 +105,8 @@ export function enhance({
     '<label class="strength"><span>Background opacity</span><input data-level="opacity" type="range" value="88" min="0" max="100" step="1" aria-label="Background opacity"><output>88%</output></label>' +
     '<label class="strength"><span>Logo opacity</span><input data-level="emblemOpacity" type="range" value="34" min="0" max="100" step="1" aria-label="Logo opacity"><output>34%</output></label>' +
     '</div></div>' +
-    '<div class="enh-startup"><button type="button" class="switch-line" role="switch" data-option="startup"><span></span><i></i></button>' +
+    '<div class="enh-startup">' +
+    '<button type="button" class="switch-line" role="switch" data-option="startup"><span></span><i></i></button>' +
     '<button type="button" data-preview><svg width="12" height="12" aria-hidden="true" viewBox="0 0 12 12"><path fill="currentColor" d="M2 1l9 5-9 5Z"/></svg><span></span></button></div>' +
     '<button type="button" role="switch" class="switch-line" data-motion-policy hidden><span></span><i></i></button>' +
     '<div class="enh-stop"><small></small><button type="button" data-disable></button></div>';
@@ -116,6 +121,33 @@ export function enhance({
   const preview = area.querySelector('[data-preview]'),
     motionPolicy = area.querySelector('[data-motion-policy]');
   const isNative = () => look === 'original';
+  const solid = matchMedia('(forced-colors: active), (prefers-contrast: more)');
+  // Glass is off by default. Only an explicit, per-theme choice enables it.
+  const reducedTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
+  const glass = area.querySelector('[data-option=glass]');
+  function glassState() {
+    const cn = look === 'ef';
+    const blocked = solid.matches || !CSS.supports('backdrop-filter', 'blur(1px)');
+    const on = !isNative() && !blocked && choices[look].glass;
+    glass.hidden = isNative();
+    glass.disabled = blocked;
+    glass.title = blocked
+      ? cn
+        ? '当前显示设置要求使用不透明界面'
+        : 'Solid surfaces are required by the current display settings'
+      : cn
+        ? '为输入框、菜单和顶部仪表添加轻微的背景模糊'
+        : 'Soften the background behind the composer, menus and metrics';
+    if (!blocked && reducedTransparency.matches)
+      glass.title += cn
+        ? '。打开后仅本主题使用透明效果，不修改系统设置。'
+        : '. Enabling this effect overrides reduced transparency only for this theme.';
+    glass.setAttribute('aria-checked', String(on));
+    if (on) shell.dataset.oiGlass = 'on';
+    else delete shell.dataset.oiGlass;
+  }
+  solid.addEventListener('change', glassState);
+  reducedTransparency.addEventListener('change', glassState);
   function previewState() {
     const cn = look === 'ef';
     preview.querySelector('span').textContent = cn ? '预览' : 'Preview';
@@ -177,6 +209,8 @@ export function enhance({
         emblem: cn ? '组织标志' : 'Emblem',
         speed: 'Token speed',
         usage: 'Usage limit',
+        context: 'Context',
+        glass: cn ? '毛玻璃' : 'Frosted glass',
         startup: cn ? '启动动画' : 'Startup animation',
       }[k];
       const missing =
@@ -188,8 +222,13 @@ export function enhance({
           : 'Add a local WebP in local-art to enable this option'
         : '';
       if (k === 'usage') b.title = cn ? '显示账户的共享额度' : 'Show the shared account allowance';
+      if (k === 'context')
+        b.title = cn
+          ? '显示当前会话的上下文用量。EST 仅估算已加载的对话文字，无法推断窗口上限。'
+          : 'Current context use. EST counts loaded conversation text locally, without assuming a limit.';
       b.setAttribute('aria-checked', String(!missing && f[k]));
     }
+    glassState();
     for (const range of levels) {
       const name = range.dataset.level;
       const logo = name === 'emblemOpacity';
@@ -229,7 +268,7 @@ export function enhance({
   function update(field, value) {
     if ((isNative() && field !== 'startup') || removed) return;
     if (
-      ['background', 'emblem', 'speed', 'usage', 'startup'].includes(field) &&
+      ['background', 'emblem', 'speed', 'usage', 'context', 'glass', 'startup'].includes(field) &&
       typeof value === 'boolean'
     )
       choices[look][field] = value;
@@ -237,7 +276,7 @@ export function enhance({
       choices[look][field] = Math.max(0, Math.min(100, Math.round(value)));
     else return;
     save();
-    paint(!['opacity', 'emblemOpacity', 'startup'].includes(field));
+    paint(!['opacity', 'emblemOpacity', 'glass', 'startup'].includes(field));
   }
   area.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -306,6 +345,9 @@ export function enhance({
       watcher.disconnect();
       motion.removeEventListener('change', previewState);
       motionWatcher.disconnect();
+      solid.removeEventListener('change', glassState);
+      reducedTransparency.removeEventListener('change', glassState);
+      delete shell.dataset.oiGlass;
       removed = true;
       wrap.remove();
       delete shell.dataset.originium;

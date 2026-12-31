@@ -3,6 +3,14 @@ const path = require('node:path'),
   assert = require('node:assert/strict'),
   fs = require('node:fs');
 const { isolate } = require('../lab/isolated.cjs');
+const { checkProgress } = require('./progress.cjs');
+const { checkCards } = require('./cards.cjs');
+const { checkContent } = require('./content.cjs');
+const { checkContext } = require('./context-ui.cjs');
+const { checkEstimate } = require('./estimate.cjs');
+const { checkResponsive } = require('./responsive.cjs');
+const { checkWallpaper } = require('./wallpaper.cjs');
+const { checkControls } = require('./controls.cjs');
 const { assemble, startupSource } = require('../desktop/bundle.cjs');
 const { createHash } = require('node:crypto');
 async function test() {
@@ -57,6 +65,7 @@ async function test() {
         cases++;
       }
     }
+    const controls = await checkControls(p);
     await pick('ri');
     const preview = p.locator(q + ' [data-preview]'),
       toggle = p.locator(q + ' [data-option=startup]');
@@ -194,6 +203,12 @@ async function test() {
       document.getElementById('thread').hidden = false;
     });
     await p.waitForFunction(() => !originium.state().settings);
+    const progressContrast = await checkProgress(p);
+    const cardContrast = await checkCards(p);
+    const content = await checkContent(p);
+    const responsiveCases = await checkResponsive(p);
+    const wallpaperCases = await checkWallpaper(p);
+    const contextChecks = await checkContext(p, hasTokenizer);
     await p.setViewportSize({ width: 1160, height: 760 });
     async function checkHeader() {
       await p.waitForFunction(
@@ -306,6 +321,7 @@ async function test() {
     assert.equal(await p.locator('#originium-ambient,#originium-meter,#originium-ui').count(), 0);
     // Model the native loader separately from the Appearance preview surface.
     await p.goto('about:blank');
+    const estimates = hasTokenizer ? await checkEstimate(p) : null;
     const loader =
       '<body data-desktop-starting><div class="startup-loader">' +
       '<div class="startup-loader__logo" data-startup-surface></div>' +
@@ -347,6 +363,14 @@ async function test() {
         cases,
         nativeRows: true,
         centered: true,
+        progressContrast,
+        cardContrast,
+        content,
+        controls,
+        responsiveCases,
+        wallpaperCases,
+        contextChecks,
+        estimates,
         loader: 'boot, status, skip, cleanup',
         reinsert: true,
         localArt: art,
