@@ -9,14 +9,14 @@ function viewSnapshot(verify) {
   return (
     '(()=>{const o=globalThis.originium;if(!o)return null;o.pulse();const x=o.picker;return {' +
     (verify ? 'check:o.hud.readout?.()??null,' : '') +
-    'disabled:o.disabled(),prefs:o.preferences(),look:x.look,usage:x.options.usage,speed:x.options.speed}})()'
+    'disabled:o.disabled(),prefs:o.preferences(),look:x.look,usage:x.options.usage,speed:x.options.speed,context:x.options.context?o.hud.contextRequest?.():null}})()'
   );
 }
 const snapshot = viewSnapshot(false);
 const retireEarly =
   '(()=>{globalThis.__oiEarly?.stop();delete globalThis.__oiEarly;document.getElementById("originium-boot")?.remove();document.getElementById("originium-boot-style")?.remove();return true})()';
 const dispose =
-  '(()=>{try{globalThis.originium?.remove()}finally{for(const id of ["originium-picker","originium-startup","originium-meter","originium-ambient","originium-ui"])document.getElementById(id)?.remove();const s=document.documentElement;delete s.dataset.originium;delete s.dataset.oiEmblem;delete s.dataset.oiWall;s.style.removeProperty("--oi-opacity");s.style.removeProperty("--oi-logo-opacity");delete globalThis.originium}return true})()';
+  '(()=>{try{globalThis.originium?.remove()}finally{for(const id of ["originium-picker","originium-startup","originium-meter","originium-ambient","originium-ui"])document.getElementById(id)?.remove();const s=document.documentElement;delete s.dataset.originium;delete s.dataset.oiEmblem;delete s.dataset.oiGlass;delete s.dataset.oiWall;s.style.removeProperty("--oi-opacity");s.style.removeProperty("--oi-logo-opacity");delete globalThis.originium}return true})()';
 function serve(app, spec, store, events = {}) {
   let poll,
     newest = store.load(),
@@ -159,16 +159,17 @@ function serve(app, spec, store, events = {}) {
         if (flags.disabled) return stop('disabled');
         if (review?.active()) review.observe(id, flags.check);
         if (flags.look === 'original') continue;
-        const data = { quota: null, clear: true, messages: [] };
+        const data = { quota: null, clear: true, messages: [], context: null };
         if (flags.usage) {
           telemetry = true;
           fetch();
         }
-        if (flags.usage || flags.speed) {
+        if (flags.usage || flags.speed || flags.context) {
           observing = true;
           try {
             poll ||= newOutputs(spec);
-            const updates = poll();
+            const updates = poll(flags.context, !!(flags.usage || flags.speed));
+            data.context = updates.context ?? null;
             if (flags.usage && updates.quota && (!quota || updates.quota.at >= quota.at))
               quota = updates.quota;
             if (flags.speed) data.messages = updates.messages || [];

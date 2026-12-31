@@ -9,12 +9,14 @@
   --oi-sub: #bccbd7;
   --oi-soft: #9cabbb;
   --oi-line: #354450;
+  --oi-danger: #ff9088;
   --oi-hot: #43cbfa;
   --oi-on: #10212a;
   --oi-radius: 3px;
   --oi-art: var(--oi-ri);
   --oi-logo: var(--oi-ri-mark);
   --oi-face: 'OI Barlow', 'Segoe UI Variable', sans-serif;
+  --oi-scheme: dark;
   color-scheme: dark !important;
 }
 :root[data-originium='rl'] {
@@ -26,12 +28,14 @@
   --oi-sub: #465c4c;
   --oi-soft: #526455;
   --oi-line: #d2dccc;
+  --oi-danger: #a52925;
   --oi-hot: #1b654f;
   --oi-on: #fff;
   --oi-radius: 12px;
   --oi-art: var(--oi-rl);
   --oi-logo: var(--oi-rl-mark);
   --oi-face: 'OI Outfit', 'Segoe UI Variable', sans-serif;
+  --oi-scheme: light;
   color-scheme: light !important;
 }
 :root[data-originium='ef'] {
@@ -43,12 +47,14 @@
   --oi-sub: #c4c7c7;
   --oi-soft: #a9aeae;
   --oi-line: #424444;
+  --oi-danger: #ff9088;
   --oi-hot: #f6fc26;
   --oi-on: #151515;
   --oi-radius: 6px;
   --oi-art: var(--oi-ef);
   --oi-logo: var(--oi-ef-mark);
   --oi-face: 'Microsoft YaHei UI', sans-serif;
+  --oi-scheme: dark;
   color-scheme: dark !important;
 }
 :root[data-originium] {
@@ -265,6 +271,24 @@
     [data-base-ui-portal] [role='dialog'],
     .composer-surface-chrome
   ) {
+  /* A portal may set data-theme independently of the desktop root. */
+  --color-text: var(--oi-text);
+  --color-text-primary: var(--oi-text);
+  --color-text-prose: var(--oi-text);
+  --color-text-emphasis: var(--oi-text);
+  --color-text-secondary: var(--oi-sub);
+  --color-text-tertiary: var(--oi-soft);
+  --color-text-danger: var(--oi-danger);
+  --color-token-text-primary: var(--oi-text);
+  --color-token-text-secondary: var(--oi-sub);
+  --color-token-text-tertiary: var(--oi-soft);
+  --color-background-primary-solid: var(--oi-hot);
+  --color-text-primary-solid: var(--oi-on);
+  --color-icon-primary: var(--oi-text);
+  --color-icon-secondary: var(--oi-sub);
+  --color-icon-tertiary: var(--oi-soft);
+  --color-border: var(--oi-line);
+  color-scheme: var(--oi-scheme);
   background-color: var(--oi-panel) !important;
   color: var(--oi-text) !important;
   border-color: var(--oi-line) !important;
@@ -318,45 +342,166 @@
   --user-message-background-color: var(--oi-raise) !important;
   --color-background-user-message: var(--oi-raise) !important;
 }
-:root[data-originium]
-  :is(
-    [data-user-message-bubble],
-    .bg-user-message,
-    [data-message-author-role='user'] .user-message-bubble-color
-  )
-  :is(span, p, div):not(pre *, code *, [role='button'] *) {
-  color: var(--oi-text) !important;
-}
 :root[data-originium] :is(.text-user-message, .bg-user-message) {
   color: var(--oi-text) !important;
   background-color: var(--oi-raise) !important;
 }
 
-:root[data-originium]
-  :is(
+/* ChatGPT can nest an independently themed card inside a prose container.
+   Stop both text and link overrides at its edge, including the boundary node. */
+@scope (:root[data-originium]) to (
+  [data-d-component='card'],
+  [data-d-component='box'][style*='background'],
+  [data-d-component='chart'],
+  [data-d-component='badge'],
+  [data-d-component='code_block'],
+  [data-d-component='writing_block'],
+  [data-dil-visual-slot],
+  [data-visualization-frame],
+  [data-chart-root],
+  [data-viz-container],
+  [data-code-block],
+  :is([data-d-component='table'], table, tr, th, td)[style*='background'],
+  pre, code,
+  button, [role='button']
+) {
+  :scope
+    :is(
+      [data-user-message-bubble],
+      .bg-user-message,
+      [data-message-author-role='user'] .user-message-bubble-color
+    )
+    :is(span, p, div):not(pre *, code *, [role='button'] *) {
+    color: var(--oi-text) !important;
+  }
+  :scope :is(
     [data-chatgpt-assistant-response],
     [data-chatgpt-selection-conversation-id],
     [data-markdown-text-style='assistant-message'],
     [data-message-author-role='assistant']
-  )
-  :is(p, span, li, blockquote, strong, em, div, th, td, h1, h2, h3, h4):not(
-    pre *,
-    code *,
-    a *,
-    [role='button'] *,
-    button *,
-    [data-dil-visual-slot] *
-  ) {
-  color: var(--oi-text) !important;
-}
-:root[data-originium]
-  :is([data-markdown-text-style='assistant-message'], [data-chatgpt-assistant-response])
-  a {
-  color: var(--oi-hot) !important;
-  text-decoration: underline;
+  ) :is(p, span, li, blockquote, strong, em, div, th, td, h1, h2, h3, h4):not(a *) {
+    color: var(--oi-text) !important;
+  }
+  :scope :is([data-markdown-text-style='assistant-message'], [data-chatgpt-assistant-response]) a {
+    color: var(--oi-hot) !important;
+    text-decoration: underline;
+  }
 }
 
-/* The composer and prompt bubbles intentionally keep their native radius, shadow and geometry. */
+/* Native cards can have their own light/dark mode. Keep the default
+   elevated surface opaque when the surrounding conversation is dark. */
+:root[data-originium] [data-d-component='card'][data-d-variant='default'] {
+  --color-surface-elevated: var(--app-color-background-elevated-primary-opaque, light-dark(#fff, #252627));
+}
+:root[data-originium] [data-d-component='card'][data-d-variant='soft'] {
+  --color-surface-tertiary: var(--app-color-background-elevated-tertiary-opaque, light-dark(#f3f3f3, #212121));
+}
+:root[data-originium] [data-d-component='card'] {
+  color: var(--color-text-prose);
+}
+
+/* The client exposes the actual paint of solid cards and boxes with
+   --smoothing-background-color. Rebind neutral ink only. Inline colours,
+   categorical chart fills, SVG strokes and syntax tokens remain native. */
+@supports (color: contrast-color(white)) {
+  @media (forced-colors: none) {
+    :root[data-originium] :is(
+      [data-d-component='card'],
+      [data-d-component='box'][style*='--smoothing-background-color']
+    ):not([style*='gradient('], [style*='url('], [style*='transparent']) {
+      --oi-card-surface: var(--smoothing-background-color, var(--color-surface-elevated));
+      --oi-card-ink: contrast-color(var(--oi-card-surface));
+      --oi-card-text: color-mix(in srgb, var(--oi-card-ink) 92%, var(--oi-card-surface));
+      color: var(--oi-card-text);
+
+      /* Inverted surfaces use --color-text-prose for the background itself.
+         Set the text tokens one level down to avoid a circular reference. */
+      & > :not([data-d-component='card'], [style*='--smoothing-background-color']) {
+        --color-text-prose: var(--oi-card-text);
+        --color-text: var(--oi-card-text);
+        --color-text-primary: var(--oi-card-text);
+        --color-text-emphasis: var(--oi-card-ink);
+        --color-text-secondary: color-mix(in srgb, var(--oi-card-ink) 81%, var(--oi-card-surface));
+        --color-text-tertiary: color-mix(in srgb, var(--oi-card-ink) 75%, var(--oi-card-surface));
+      }
+    }
+  }
+}
+
+/* The activity row alternates a stationary label and a masked copy.
+   Both paints must contrast with the theme, including between sweeps.
+   Keep the native mask, handoff, timing and reduced-motion rules intact. */
+@media (forced-colors: none) {
+  :root[data-originium] .cadencedShimmer-uMTG1d,
+  :root[data-originium]
+    :is([data-turn-key], [data-turn-activity-window], [data-turn-disclosure-button],
+        [data-chatgpt-assistant-response], .thread-scroll-container, .working-indicator-label)
+    :is(.loading-shimmer-pure-text, .loading-shimmer, .primaryText-XXNyI0):not(.loading-shimmer-on-color),
+  :root[data-originium] [data-app-shell-page-surface]
+    .loading-shimmer-pure-text:is(.text-size-chat, [role='status']):not(.loading-shimmer-on-color) {
+    --shimmer-text-secondary: color-mix(in srgb, var(--oi-sub) 80%, var(--oi-text)) !important;
+    --shimmer-contrast: var(--oi-text) !important;
+    --loading-shimmer-foreground: var(--oi-sub) !important;
+  }
+  :root[data-originium] :is([data-turn-key], [data-turn-activity-window], .thread-scroll-container)
+    [data-d-component='shimmer-text'] {
+    color: var(--oi-card-text, var(--oi-sub)) !important;
+    --shimmer-highlight: var(--oi-card-ink, var(--oi-text)) !important;
+  }
+}
+
+/* In a chart the heading can stick to the viewport while the rows scroll.
+   Keep its opaque backing on the same palette as its own labels. */
+:root[data-originium] [data-d-component='table-row-label'] > td > div,
+:root[data-originium] [data-d-component='table'] [data-d-sticky-header] th,
+:root[data-originium] [data-d-component='table'][data-d-sticky-header] th {
+  background-color: var(--oi-card-surface, var(--color-surface));
+}
+:root[data-originium] :is([data-code-block], pre, code, [data-markdown-copy='inline-code']) ::selection,
+:root[data-originium] :is([data-code-block], pre, code, [data-markdown-copy='inline-code'])::selection {
+  background: color-mix(in srgb, var(--oi-hot) 22%, transparent);
+}
+
+/* Keep the placeholder distinct from input without applying opacity twice. */
+:root[data-originium] :is([data-composer-body], [data-composer-input], [data-composer-surface-variant])
+  :is(.composer-placeholder, .before\:composer-placeholder, .placeholder\:composer-placeholder) {
+  --composer-editor-placeholder-opacity: 1 !important;
+  --color-text-tertiary: var(--oi-placeholder, var(--oi-soft));
+}
+
+/* Only the small floating surfaces opt into transparency. Use the native
+   composer paint tokens so the input radius, shadow and drag state survive. */
+@supports (backdrop-filter: blur(1px)) {
+  @media screen and (forced-colors: none) and (not (prefers-contrast: more)) {
+    :root[data-originium][data-oi-glass='on'] {
+      --oi-placeholder: var(--oi-sub);
+      --oi-frost: blur(15px) saturate(1.12);
+      --oi-frost-fill: color-mix(in srgb, var(--oi-panel) 90%, transparent);
+      --oi-frost-line: color-mix(in srgb, var(--oi-text) 19%, transparent);
+    }
+    :root[data-originium][data-oi-glass='on']
+      [data-composer-surface-variant='default']:not([data-composer-drag-active], [inert], [data-composer-appearance='discussion']) {
+      --composer-layout-surface-fill: color-mix(in srgb, var(--oi-raise) 89%, transparent);
+      --composer-layout-surface-backdrop-filter: var(--oi-frost);
+      --composer-layout-surface-shadow: inset 0 0 0 1px var(--oi-frost-line), var(--elevation-composer, 0 3px 15px #0001);
+    }
+    :root[data-originium][data-oi-glass='on']
+      :is([role='menu'], [role='listbox'], [data-menu-overlay-surface]):not(:is([role='menu'], [role='listbox'], [data-menu-overlay-surface]) *) {
+      background-color: var(--oi-frost-fill) !important;
+      backdrop-filter: var(--oi-frost);
+      border-color: var(--oi-frost-line) !important;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  :root[data-originium] #originium-ambient { display: none !important; }
+  :root[data-originium] ::selection { color: HighlightText; background: Highlight; }
+  :root[data-originium] :is([role='menuitem'], [role='option']):is(:hover, [data-highlighted]) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
 
 :root[data-originium] [data-app-shell-titlebar] [data-app-shell-header-toolbar] {
   color: var(--oi-text);

@@ -1,8 +1,9 @@
-import { tokenizer, limits, RATE_PERIOD_MS } from './meter.mjs';
-import { newState, streamTracker } from './stream.mjs';
+import { tokenizer, limits, RATE_PERIOD_MS, contextLabel } from './meter.mjs';
+import { newState, streamTracker, contextMeter } from './stream.mjs';
 export function dashboard(assets) {
   let count = null,
     tracker = null,
+    context = null,
     look = 'original',
     flags = {},
     quota = null,
@@ -24,13 +25,84 @@ export function dashboard(assets) {
     position: 'fixed',
     transform: 'translate(-50%, -50%)',
   });
-  host.setAttribute('aria-label', 'Generation and account metrics');
+  host.setAttribute('aria-label', 'Generation, account and context metrics');
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML =
-    '<style>    :host{display:block;position:fixed;z-index:10;pointer-events:none;user-select:none;contain:layout style;line-height:normal;font-family:"Segoe UI Variable",system-ui,sans-serif}:host([hidden]),[hidden]{display:none!important}*{box-sizing:border-box}.metrics,.cell,.cell span,.window{display:flex;align-items:center}.metrics{width:max-content;min-height:28px;color:var(--oi-sub);border:1px solid var(--oi-line);padding:0 10px;gap:10px;background:var(--oi-panel);border-radius:var(--oi-radius);white-space:nowrap}.cell{gap:8px}.cell+.cell{border-left:1px solid var(--oi-line);padding-left:10px}.cell[hidden]+.cell{padding-left:0;border-left:0}.cell span,.window{gap:4px}small,em{font-size:10px;letter-spacing:.025em;font-weight:560;font-style:normal}b,strong{font:600 12px/1.35 "Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--oi-text);text-align:right}strong{font-weight:660;color:var(--oi-hot);min-width:5ch}em{font-size:9px;letter-spacing:.06em;font-weight:560;color:var(--oi-soft);text-align:right}.speed em{min-width:41px;text-align:center}.window em{min-width:40px}.window b{min-width:10ch}.bars{min-width:148px;justify-content:flex-end}.bars .window+.window{margin-left:5px}i{display:block;width:28px;height:4px;background:var(--oi-line);overflow:hidden}i:before{content:"";display:block;width:var(--left,0);height:100%;background:var(--oi-hot)}.compact small.title,.compact i{display:none}.compact .bars{min-width:112px}.tiny .bars{min-width:0}.tiny .window:only-child em{display:none}.tiny .cell,.tiny .cell span,.tiny .window{gap:3px}.tiny{padding:0 6px;gap:6px}.tiny .cell+.cell{padding-left:6px}.tiny .cell[hidden]+.cell{padding-left:0}.tiny .window b{min-width:9ch}.tiny strong{min-width:5ch}.narrow .speed em,.narrow .unit{display:none}.narrow strong,.narrow b{font-size:11px}.narrow .window em{min-width:0;font-size:8px}.narrow .bars .window+.window{margin-left:1px}</style><div class="metrics"><div class="cell speed"><small class="title">Token speed</small><span><em>READY</em><strong>—</strong><small class="unit">tok/s</small></span></div><div class="cell usage" aria-label="Account usage limit"><small class="title">Usage limit</small><span class="bars"></span></div></div>';
+  root.innerHTML = `<style>
+    :host{display:block;position:fixed;z-index:10;pointer-events:none;user-select:none;contain:layout style;line-height:normal;font-family:"Segoe UI Variable",system-ui,sans-serif}
+    :host([hidden]),[hidden]{display:none!important}
+    *{box-sizing:border-box}
+    .metrics,.cell,.cell span,.window{display:flex;align-items:center}
+    .metrics{width:max-content;min-height:28px;color:var(--oi-sub);border:1px solid var(--oi-line);padding:0 10px;gap:10px;background:var(--oi-frost-fill,var(--oi-panel));border-color:var(--oi-frost-line,var(--oi-line));backdrop-filter:var(--oi-frost,none);border-radius:var(--oi-radius);white-space:nowrap}
+    .cell{gap:8px}
+    .cell+.cell{border-left:1px solid var(--oi-line);padding-left:10px}
+    .cell[hidden]+.cell{padding-left:0;border-left:0}
+    .cell span,.window{gap:4px}
+    small,em{font-size:10px;letter-spacing:.025em;font-weight:560;font-style:normal}
+    b,strong{font:600 12px/1.35 "Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--oi-text);text-align:right}
+    strong{font-weight:660;color:var(--oi-hot);min-width:5ch}
+    em{font-size:9px;letter-spacing:.06em;font-weight:560;color:var(--oi-soft);text-align:right}
+    .speed em{min-width:41px;text-align:center}
+    .window em{min-width:40px}
+    .window b{min-width:10ch}
+    .bars{min-width:148px;justify-content:flex-end}
+    .bars .window+.window{margin-left:5px}
+    i{display:block;width:28px;height:4px;background:var(--oi-line);overflow:hidden}
+    i:before{content:"";display:block;width:var(--left,0);height:100%;background:var(--oi-hot)}
+    /* Keep the three English labels at laptop widths before abbreviating. */
+    .summary{gap:7px;padding:0 8px}
+    .summary .cell,.summary .cell span,.summary .window{gap:4px}
+    .summary .cell+.cell{padding-left:7px}
+    .summary .cell[hidden]+.cell{padding-left:0}
+    .summary .window b{min-width:9ch}
+    .summary .bars{min-width:107px}
+    .summary i,.compact small.title,.compact i{display:none}
+    .compact .bars{min-width:112px}
+    .tiny .bars{min-width:0}
+    .tiny .window:only-child em{display:none}
+    .tiny .cell,.tiny .cell span,.tiny .window{gap:3px}
+    .tiny{padding:0 6px;gap:6px}
+    .tiny .cell+.cell{padding-left:6px}
+    .tiny .cell[hidden]+.cell{padding-left:0}
+    .tiny .window b{min-width:9ch}
+    .tiny strong{min-width:5ch}
+    .narrow .speed em,.narrow .unit{display:none}
+    .narrow strong,.narrow b{font-size:11px}
+    .narrow .window em{min-width:0;font-size:8px}
+    .narrow .bars .window+.window{margin-left:1px}
+
+    .context{gap:6px}
+    .context b{min-width:3ch}
+    .context .detail{font:500 11px/1.35 "Cascadia Mono",Consolas,monospace;color:var(--oi-sub)}
+    .context .short,.summary .detail,.compact .detail,.compact .used,.omit-context .context{display:none}
+    .compact .context .short{display:inline}
+    .context[data-level=high] b{color:var(--oi-danger)}
+    .context[data-level=watch] b{color:var(--oi-hot)}
+    .speed:not([hidden]) ~ .context{border-left:1px solid var(--oi-line);padding-left:10px}
+    .summary .speed:not([hidden]) ~ .context{padding-left:7px}
+    .tiny .speed:not([hidden]) ~ .context{padding-left:6px}
+    @media (forced-colors:active) {
+      .metrics{color:CanvasText;background:Canvas;border-color:ButtonText;backdrop-filter:none}
+      i{forced-color-adjust:none;background:Canvas;border:1px solid CanvasText;height:6px}
+      i:before{background:Highlight}
+    }
+    </style>
+    <div class="metrics">
+      <div class="cell speed">
+        <small class="title">Token speed</small>
+        <span><em>READY</em><strong>—</strong><small class="unit">tok/s</small></span>
+      </div>
+      <div class="cell usage" aria-label="Account usage limit">
+        <small class="title">Usage limit</small><span class="bars"></span>
+      </div>
+      <div class="cell context" role="group" hidden>
+        <small class="title">Context</small><small class="short">CTX</small>
+        <em hidden></em><b>—</b><small class="used" hidden>used</small><small class="detail" hidden></small>
+      </div>
+    </div>`;
   const get = (s) => root.querySelector(s);
   const speed = get('.speed'),
     usage = get('.usage'),
+    contextCell = get('.context'),
     box = get('.metrics'),
     bars = get('.bars');
   const ticks = [];
@@ -60,12 +132,13 @@ export function dashboard(assets) {
         (n) =>
           n.offsetWidth > 0 &&
           n.getBoundingClientRect().left < mid &&
-          !n.closest('[hidden],[inert],[aria-hidden="true"]'),
+          visible(n) &&
+          !n.isContentEditable,
       );
     if (clippedTitle && clippedTitle !== title) releaseTitle();
     if (!title) return releaseTitle();
     const d = mid - title.getBoundingClientRect().left;
-    const value = Math.floor(d - reserve);
+    const value = Math.floor((d - reserve) / (title.currentCSSZoom || 1));
     if (value < 24) return releaseTitle();
     if (title !== clippedTitle && title.offsetWidth <= value) return;
     clippedTitle = title;
@@ -75,105 +148,204 @@ export function dashboard(assets) {
   }
   const densities = [
     'metrics',
+    'metrics summary',
     'metrics compact',
     'metrics compact tiny',
     'metrics compact tiny narrow',
   ];
+  const visible = (el) =>
+    !el.closest('[hidden],[inert],[aria-hidden="true"]') &&
+    el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  // Pane drags and sidebar transitions do not necessarily resize the window.
+  // Watch only the structural boxes. Never observe our own meter or label.
+  let frame = 0;
+  const watched = new Set();
+  const sizes = new ResizeObserver(() => {
+    if (!frame && !host.hidden && host.isConnected)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (host.isConnected) position();
+      });
+  });
+  function watch(nodes) {
+    for (const node of watched)
+      if (!nodes.includes(node)) {
+        sizes.unobserve(node);
+        watched.delete(node);
+      }
+    for (const node of nodes)
+      if (node && !watched.has(node)) {
+        watched.add(node);
+        sizes.observe(node);
+      }
+  }
+  // Remember measured density widths while a side pane moves. Only a new
+  // configuration or a change in intrinsic width requires another layout pass.
   let fitKey = '';
-  function position() {
-    if (host.hidden) {
-      releaseTitle();
-      return;
+  const widths = new Map();
+  function fitMeter(space, zoom) {
+    const key = [
+      zoom,
+      speed.hidden,
+      usage.hidden,
+      bars.children.length,
+      contextCell.hidden,
+      get('.context .detail').textContent.length,
+      get('.context em').hidden,
+      get('.context b').textContent.length,
+      bars.textContent.length,
+      get('.speed em').textContent.length,
+      get('strong').textContent.length,
+    ].join('/');
+    const current = box.getBoundingClientRect().width;
+    if (fitKey !== key || widths.get(box.className) !== current) {
+      widths.clear();
+      fitKey = key;
     }
-    const mid = innerWidth / 2;
+    widths.set(box.className, current);
+    const candidates =
+      !contextCell.hidden && (!speed.hidden || !usage.hidden)
+        ? [...densities, 'metrics compact tiny narrow omit-context']
+        : densities;
+    for (const cls of candidates) {
+      if (widths.get(cls) > space) continue;
+      if (box.className !== cls) box.className = cls;
+      const width = box.getBoundingClientRect().width;
+      widths.set(cls, width);
+      if (width <= space) return true;
+    }
+    return false;
+  }
+  function conceal() {
+    releaseTitle();
+    if (host.style.visibility !== 'hidden') host.style.visibility = 'hidden';
+  }
+  function position() {
+    if (host.hidden) return releaseTitle();
     const header = Array.from(document.querySelectorAll('[data-app-shell-titlebar]')).find(
-      (n) =>
-        n.offsetWidth > 160 &&
-        n.offsetHeight >= 28 &&
-        n.offsetHeight <= 98 &&
-        !n.closest('[hidden],[inert],[aria-hidden="true"]'),
+      (n) => n.offsetWidth > 160 && n.offsetHeight >= 28 && n.offsetHeight <= 98 && visible(n),
     );
-    const r = header?.getBoundingClientRect();
-    const cy = r ? r.top + r.height / 2 : 59;
-    const side = document.querySelector('[data-sidebar-navigation-root]')?.getBoundingClientRect();
-    const main = header?.querySelector('[data-app-shell-main-titlebar]')?.getBoundingClientRect();
-    const left = Math.max(0, side?.right || 0, r?.left || 0, main?.width ? main.left : 0);
-    const right = Math.min(
-      innerWidth,
-      r?.right || innerWidth,
-      main?.width ? main.right : innerWidth,
-    );
-    const available = mid - left;
+    const lane = header?.querySelector('[data-app-shell-main-titlebar]');
+    const nav = document.querySelector('[data-sidebar-navigation-root]');
+    watch([header, lane, nav]);
+    // No fallback coordinate: a missing or inactive title row can be occupied
+    // by tabs, a floating pane or the first line of the conversation.
+    if (!header || (lane && !visible(lane))) return conceal();
+    const r = header.getBoundingClientRect();
+    const main = lane?.getBoundingClientRect() || r;
+    const mid = innerWidth / 2;
+    // The shared header can include a separate application-menu row.
+    const row = main.height + 2 < r.height ? main : r;
+    const cy = row.top + row.height / 2;
+    // DOMRects are in viewport units, while inline top and max-width use
+    // local CSS units. Browser zoom and display scaling already affect both.
+    const zoom = host.currentCSSZoom || 1;
+    const radius = box.getBoundingClientRect().height / 2;
+    if (main.height < 2 * radius || cy < radius || cy + radius > innerHeight) return conceal();
+    const side = nav && visible(nav) ? nav.getBoundingClientRect() : null;
+    const left = Math.max(0, side?.right || 0, r.left, main.left);
+    const right = Math.min(innerWidth, r.right, main.right);
+    const available = (mid - left) / zoom;
     // Use the same size step for either native title variant. Reserve space
-    // for the title dropdown and the extra window when both limits are known.
+    // for the dropdown and, where possible, both allowance windows.
     const both = !speed.hidden && !usage.hidden;
     const two = !usage.hidden && bars.children.length > 1;
     const reserve =
-      both && two && available >= 480
-        ? 336
-        : (both || two) && available >= 395
-          ? 257
-          : available >= 265
-            ? 172
-            : available >= 205
-              ? 134
-              : 96;
-    let half = Math.min(available, right - mid, reserve - 27);
-    fitTitle(header, mid, reserve);
-    if (header) {
-      const controls = 'button,[role=button],a[href],input,[role=tab],h1,[data-thread-title]';
-      for (const el of header.querySelectorAll(controls)) {
-        if (
-          el.closest('[aria-hidden="true"],[hidden],[inert]') ||
-          el.matches('[data-app-shell-header-toolbar],[data-app-shell-header-slot]') ||
-          !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-        )
-          continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.width < 1 || rect.height < 1 || rect.bottom <= cy - 14 || rect.top >= cy + 14)
-          continue;
-        // Only leaf controls obstruct the HUD, not a group wrapping other actions.
-        if (el.querySelector('button,[role=button],input,[role=tab]')) continue;
-        const dist = Math.max(mid - rect.right, rect.left - mid);
-        half = Math.min(half, dist);
-      }
+      !contextCell.hidden && (both || two) && available >= 500
+        ? two && available >= 575
+          ? 432
+          : 376
+        : !contextCell.hidden && available >= 365
+          ? 275
+          : !contextCell.hidden && available >= 278
+            ? 196
+            : !contextCell.hidden && available >= 218
+              ? 163
+              : both && two && available >= 480
+                ? 336
+                : (both || two) && available >= 395
+                  ? 257
+                  : available >= 265
+                    ? 172
+                    : both && two && available >= 200
+                      ? 155
+                      : available >= 205
+                        ? 134
+                        : 96;
+    let half = Math.min(mid - left, right - mid, (reserve - 27) * zoom);
+    if (half <= 8 * zoom) return conceal();
+    fitTitle(header, mid, reserve * zoom);
+    const controls = 'button,[role=button],a[href],input,[role=tab],h1,[data-thread-title]';
+    for (const el of header.querySelectorAll(controls)) {
+      if (
+        el.matches('[data-app-shell-header-toolbar],[data-app-shell-header-slot]') ||
+        !visible(el)
+      )
+        continue;
+      const rect = el.getBoundingClientRect();
+      if (
+        rect.width < 1 ||
+        rect.height < 1 ||
+        rect.bottom <= cy - radius ||
+        rect.top >= cy + radius
+      )
+        continue;
+      // Only leaf controls obstruct the HUD, not a group wrapping other actions.
+      if (el.querySelector('button,[role=button],input,[role=tab]')) continue;
+      half = Math.min(half, Math.max(mid - rect.right, rect.left - mid));
     }
     const marker = document.getElementById('originium-lab-id')?.getBoundingClientRect();
-    if (marker && marker.bottom > cy - 14 && marker.top < cy + 14)
+    if (marker && marker.bottom > cy - radius && marker.top < cy + radius)
       half = Math.min(half, Math.max(mid - marker.right, marker.left - mid));
-    const space = Math.max(0, Math.floor(2 * (half - 8)));
-    // The density is independent of the live speed. Keep units as space permits.
-    const key = [space, speed.hidden, usage.hidden, bars.children.length].join('/');
-    if (key !== fitKey || (box.offsetWidth > space && box.className !== densities.at(-1))) {
-      for (const cls of densities) {
-        if (box.className !== cls) box.className = cls;
-        if (box.offsetWidth <= space) break;
-      }
-      fitKey = key;
-    }
-    // In a window too narrow for even the compact readout, protect native controls.
-    // Never push the box onto the conversation or change its horizontal anchor.
-    const visible = box.offsetWidth <= space && cy >= 14 && cy + 14 < innerHeight;
-    const visibility = visible ? 'visible' : 'hidden';
-    if (host.style.visibility !== visibility) host.style.visibility = visibility;
-    const top = cy + 'px';
+    const space = 2 * (half - 8 * zoom);
+    if (space <= 0 || !fitMeter(space, zoom)) return conceal();
+    const top = cy / zoom + 'px';
     if (host.style.top !== top) host.style.top = top;
+    if (host.style.visibility !== 'visible') host.style.visibility = 'visible';
   }
   function paint() {
     const shown =
       look !== 'original' &&
-      (flags.speed || flags.usage) &&
-      !document.querySelector(
-        '[data-settings-panel],[data-settings-search-entry],[role=dialog][aria-modal=true]',
-      ) &&
-      !!document.querySelector('[data-app-shell-page-surface]');
+      (flags.speed || flags.usage || flags.context) &&
+      !!document.querySelector('[data-app-shell-page-surface]') &&
+      !Array.from(
+        document.querySelectorAll(
+          '[data-settings-panel],[data-settings-search-entry],dialog[open],[role=dialog][aria-modal=true]:not([data-state="closed"])',
+        ),
+      ).some(visible);
     if (host.hidden === !!shown) host.hidden = !shown;
     if (!shown) {
+      context?.remove();
+      watch([]);
       releaseTitle();
       return;
     }
     speed.hidden = !flags.speed;
     usage.hidden = !flags.usage;
+    contextCell.hidden = !flags.context;
+    if (flags.context && context) {
+      let sample = null;
+      try {
+        sample = context.sample();
+      } catch {
+        // A replaced conversation subtree may invalidate a pending text cursor.
+        // Release that sample without interrupting the other two readouts.
+        context.remove();
+      }
+      const label = contextLabel(sample);
+      const tag = get('.context em'),
+        detail = get('.context .detail');
+      set(tag, label.tag);
+      set(get('.context b'), label.main);
+      set(detail, label.detail);
+      tag.hidden = !label.tag;
+      detail.hidden = !label.detail;
+      get('.context .used').hidden = sample?.percent == null;
+      const level = sample?.percent >= 90 ? 'high' : sample?.percent >= 75 ? 'watch' : 'normal';
+      if (contextCell.dataset.level !== level) contextCell.dataset.level = level;
+      if (contextCell.getAttribute('aria-label') !== label.label)
+        contextCell.setAttribute('aria-label', label.label);
+    }
     const v = nowView;
     const mode = { idle: 'IDLE', waiting: 'WAIT', est: 'EST', avg: 'AVG', local: 'EST AVG' }[
       v.mode
@@ -201,8 +373,14 @@ export function dashboard(assets) {
   function refresh(k, opts) {
     look = k;
     flags = opts;
+    if (k !== 'original' && (opts.speed || opts.context) && assets.vocab && !count)
+      count = tokenizer(assets.vocab);
+    if (k !== 'original' && opts.context) context ||= contextMeter(count);
+    else {
+      context?.remove();
+      context = null;
+    }
     if (k !== 'original' && opts.speed && assets.vocab) {
-      if (!count) count = tokenizer(assets.vocab);
       if (!tracker) tracker = streamTracker(count);
     } else if (tracker) {
       tracker.remove();
@@ -213,6 +391,7 @@ export function dashboard(assets) {
   }
   function feed(batch) {
     if (batch.clear) quota = null;
+    if ('context' in batch) context?.feed(batch.context);
     if (batch.quota && (!quota || batch.quota.at >= quota.at)) quota = batch.quota;
     if (Array.isArray(batch.messages)) records = batch.messages.slice(-10);
     else if (batch.message) records = [batch.message];
@@ -313,12 +492,17 @@ export function dashboard(assets) {
   return {
     refresh,
     feed,
+    contextRequest: () => context?.request() ?? null,
     state,
     readout,
     remove() {
       clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      watched.clear();
       removeEventListener('resize', position);
       tracker?.remove();
+      context?.remove();
       releaseTitle();
       host.remove();
     },
