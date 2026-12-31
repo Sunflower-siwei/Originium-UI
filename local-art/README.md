@@ -10,6 +10,20 @@ Supply your own WebP images up to 2.5 MB each. The layer reads only these exact 
 | Rhine Lab | `rl.webp` | `rl-mark.webp` | |
 | Endfield Industries | `ef.webp` | `ef-mark.webp` | `contours.webp`, `ship.webp` |
 
+## Optional startup marks
+
+Place transparent, non-indexed RGBA or grayscale-alpha PNGs in this folder. Each file can be up to 1 MiB and 2048 × 2048. Supply artwork you are permitted to use. Only the alpha channel is used for the mark. The theme provides the colour. Missing images leave the built-in geometric symbols intact.
+
+| Theme | File | Suggested shape |
+| --- | --- | --- |
+| Rhodes Island | `ri-startup.png` | Square |
+| Rhine Lab | `rl-startup.png` | Wide |
+| Endfield Industries | `ef-startup.png` | Nearly square |
+
+These files are separate from the wallpaper and emblem settings. Both the desktop and the offline preview generator use them. The gallery embeds the PNG files in full. Keep generated pages with personal marks private.
+
+## Tokenizer
+
 The launcher can download the [o200k_base token vocabulary](https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken) directly from OpenAI. A local copy named `o200k_base.tiktoken` with SHA-256 `446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d` also works.
 
 To import files from the earlier private UI lab, copy the listed WebP files from its assets directory. Do not copy the entire directory, account snapshots or any conversation bindings. Its `ranks.txt` is the same table when the hash matches.

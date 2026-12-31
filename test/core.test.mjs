@@ -128,6 +128,10 @@ test('no inheritance of caller chat, credential or shell injection variables', (
   assert.throws(() => pipe.inLab(os.tmpdir(), dir));
   assert.throws(() => helpers.make('../not-a-profile', dir));
   assert(lab.args.includes('--user-data-dir=' + lab.data));
+  assert(!lab.args.some((s) => s.includes('prefers-')));
+  const motion = helpers.make('motion', dir, { fullMotion: true });
+  assert(motion.args.includes('--force-prefers-no-reduced-motion'));
+  assert(motion.args.includes('--user-data-dir=' + motion.data));
   assert(!lab.args.some((x) => x.includes('debugging-port') || x.includes('no-sandbox')));
 });
 test('scope includes only the desktop shell', () => {
@@ -148,6 +152,7 @@ test('public bundle compiles without any private artwork', (t) => {
     v = bundle.assemble(dir);
   assert(!v.hasTokenizer);
   assert.equal(v.art, 0);
+  assert.equal(v.marks, 0);
   new Script(v.init);
   fs.writeFileSync(path.join(dir, 'o200k_base.tiktoken'), 'wrong');
   assert.throws(() => bundle.assemble(dir), /vocabulary/);
@@ -175,5 +180,43 @@ test('styles never replace the native input or message radius', () => {
   for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
     if (/composer|user-message-bubble|bg-user-message/.test(selectors))
       assert.doesNotMatch(body, /border-radius\s*:/);
+  }
+});
+
+test('the four themes have bounded, offline-only startup animations', async () => {
+  const { looks } = await import('../src/picker.mjs');
+  const { motionDuration, createScene } = await import('../src/startup.mjs');
+  assert.deepEqual(Object.keys(motionDuration), looks);
+  for (const duration of Object.values(motionDuration)) assert(duration >= 500 && duration < 2000);
+  assert.throws(() => createScene('invalid', ''), /Unknown motion theme/);
+  const css = fs.readFileSync(path.join(root, 'src/startup.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'src/startup.mjs'), 'utf8');
+  assert.doesNotMatch(css, /url\(|@import|infinite/);
+  assert.doesNotMatch(js, /\bfetch\(|<audio|<foreignObject/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+});
+
+test('startup gallery is portable and loads only local transparent PNG marks', async (t) => {
+  const { motionMarks } = await import('../desktop/marks.cjs');
+  const { preview } = await import('../lab/preview.cjs');
+  const folder = tmp(t);
+  fs.writeFileSync(path.join(folder, 'ignored.png'), 'not an image');
+  fs.writeFileSync(path.join(folder, 'ri-mark.webp'), 'other artwork');
+  assert.deepEqual(motionMarks(folder), {});
+  const clean = preview(folder);
+  assert(clean.includes('img-src data:'));
+  assert(!clean.includes('/* runtime */'));
+  assert(!clean.includes('ri-mark.webp'));
+  assert(!clean.includes('data:image/png;base64,iVBOR'));
+  const f = path.join(folder, 'rl-startup.png');
+  fs.writeFileSync(f, 'bad');
+  assert.throws(() => motionMarks(folder), /startup PNG/);
+  fs.writeFileSync(f, Buffer.alloc(80));
+  assert.throws(() => motionMarks(folder), /transparent/);
+  const installed = motionMarks(path.join(root, 'local-art'));
+  for (const key of Object.keys(installed)) {
+    assert.deepEqual(['ri', 'rl', 'ef'].includes(key), true);
+    assert(installed[key].startsWith('data:image/png;base64,iVBOR'));
+    assert(preview().includes(installed[key]));
   }
 });

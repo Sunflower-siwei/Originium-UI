@@ -2,11 +2,12 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
+const { motionMarks } = require('./marks.cjs');
 const root = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const sha = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
 const digest = '446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d';
-function assemble(folder = path.join(root, 'local-art')) {
+function assemble(folder = path.join(root, 'local-art'), { allowStartupMotion = false } = {}) {
   const file = path.join(folder, 'o200k_base.tiktoken'),
     table = fs.existsSync(file) ? fs.readFileSync(file) : null;
   if (table && sha(table) !== digest) throw Error('Unexpected o200k_base vocabulary.');
@@ -39,12 +40,15 @@ function assemble(folder = path.join(root, 'local-art')) {
         ' format("woff2");font-display:swap;}';
   }
   const assets = {
+    allowStartupMotion: allowStartupMotion === true,
     art,
     theme: vars + read('src/themes.css'),
     picker: read('src/picker.css'),
+    motion: read('src/startup.css'),
+    marks: motionMarks(folder),
     vocab: table?.toString('utf8') || null,
   };
-  const code = ['meter', 'picker', 'stream', 'dashboard', 'app']
+  const code = ['meter', 'picker', 'stream', 'dashboard', 'startup', 'app']
     .map((n) =>
       read('src/' + n + '.mjs')
         .replace(/^import\s+\{[^}]*\}\s+from\s+['"][^'"]+['"];?/gm, '')
@@ -56,6 +60,7 @@ function assemble(folder = path.join(root, 'local-art')) {
     init,
     revision: sha(init).slice(0, 12),
     hasTokenizer: !!table,
+    marks: Object.keys(assets.marks).length,
     art: Object.keys(art).length,
   };
 }

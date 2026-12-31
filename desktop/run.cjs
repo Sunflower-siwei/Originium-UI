@@ -20,11 +20,20 @@ async function run() {
   }
   const code = assemble();
   if (flags.has('--check')) {
-    console.log('Bundle', code.revision, 'local assets', code.art, 'o200k', code.hasTokenizer);
+    console.log(
+      'Bundle',
+      code.revision,
+      'local assets',
+      code.art,
+      'startup marks',
+      code.marks,
+      'o200k',
+      code.hasTokenizer,
+    );
     return;
   }
   await prepare(process.env.ORIGINIUM_SOURCE, home);
-  const spec = make('lab', home);
+  const spec = make('lab', home, { fullMotion: flags.has('--full-motion') });
   if (flags.has('--probe')) {
     const { probe } = require('./stream-probe.cjs');
     console.log('Starting one text-only, ephemeral online probe. Uses account allowance.');
@@ -47,7 +56,10 @@ async function run() {
   return serve(spec, code);
 }
 function serve(spec, code, opts = {}) {
-  const badge = fs.readFileSync(path.join(root, 'src/lab-badge.js'), 'utf8').trim().replace(/;$/, '');
+  const badge = fs
+    .readFileSync(path.join(root, 'src/lab-badge.js'), 'utf8')
+    .trim()
+    .replace(/;$/, '');
   const app = launch(spec, (code, signal) => {
     if (!closing && !ever)
       console.warn('Early exit from the private copy.', code || signal || 'No open window');
@@ -107,13 +119,22 @@ function serve(spec, code, opts = {}) {
       for (const id of ids) {
         const check = await app.isolated(id, badge);
         if (!check?.lab || !check.shell) {
-          if (check?.lab) { quota = null; refresh = 0; }
+          if (check?.lab) {
+            quota = null;
+            refresh = 0;
+          }
           continue;
         }
         if (!(await app.isolated(id, '!!globalThis.originium'))) {
           const ok = await app.isolated(id, code.init);
           if (!ok?.attached) continue;
-          ever = true;
+          if (!ever) {
+            ever = true;
+            await app.isolated(
+              id,
+              '(()=>{ const {picker,startup}=globalThis.originium; return startup.play(picker.look,{enabled:picker.options.startup,allowMotion:picker.allowStartupMotion}); })()',
+            );
+          }
           console.log('Originium loaded in the isolated desktop. Settings > Appearance.');
         }
         const flags = await app.isolated(
@@ -138,10 +159,10 @@ function serve(spec, code, opts = {}) {
       if (!needed && quota && Date.now() - quota.at > 600000) quota = null;
       failed = false;
     } catch {
-      if (!failed) console.warn('Desktop not ready, retrying locally.');
+      if (!failed && !closing && !app.done) console.warn('Desktop not ready, retrying locally.');
       failed = true;
     }
-    if (!app.done && !closing) timer = setTimeout(step, 950);
+    if (!app.done && !closing) timer = setTimeout(step, ever ? 950 : 180);
   }
   console.log('LAB / ISOLATED. Type Q then Enter here to end this copy.');
   step();

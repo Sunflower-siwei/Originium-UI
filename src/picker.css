@@ -272,3 +272,41 @@ input:focus-visible {
 :host-context([data-originium='rl']) .enh-selector {
   font-family: 'OI Outfit', 'Segoe UI Variable', sans-serif;
 }
+
+.enh-startup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+[data-preview] {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  border-radius: var(--oi-radius, 8px);
+  font-weight: 500;
+  line-height: 1.5;
+  font-size: 12px;
+}
+[data-preview]:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+[data-preview]:disabled {
+  opacity: 0.78;
+  cursor: default;
+}
+[data-preview]:disabled svg {
+  display: none;
+}
+
+[data-motion-policy] {
+  white-space: normal;
+  width: 100%;
+  color: var(--oi-sub, inherit);
+}
+[data-motion-policy] i {
+  flex-shrink: 0;
+}

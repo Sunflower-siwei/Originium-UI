@@ -15,6 +15,9 @@ The Windows lab used a full local copy of OpenAI.Codex 26.1218.14179.0. The acco
 | Account usage | The independently read allowance window matched the read-only account check. No extra window was invented |
 | Geometry | The multi-line Codex composer kept its 22 px corners. The compact ChatGPT composer retained its pill geometry. User bubbles retained their original radius |
 | Readability | Retested the profile and Help menus, project picker, user bubble and assistant reply after correcting colours |
+| Startup | Observed a normal cold launch with Rhodes Island selected, then played all four scenes inside the real desktop shell. Each ended with the overlay removed. The three supplied local logo masks loaded |
+| Reduced motion | Confirmed automatic skip when reduced motion was active. With the optional full-motion argument, both the renderer media query and shell attribute reported normal motion |
+| Native model picker | The owner confirmed visible effects in Ultra and Persistent. The probe observed the native drawing surface in both slider states. No custom model-picker effect is injected |
 
 The settings transition test invoked the layer's own radio buttons. The user opened the views and sent the sample prompts. The separate app-server test received actual incremental events and native completion metadata. No ordinary ChatGPT reply was assigned a Codex completion record. The project does not ship personal test inputs, quotas, message IDs or screenshots.
 
@@ -24,7 +27,7 @@ These are targeted checks on one build. Computed foreground/background samples d
 
 Run `node --test test/core.test.mjs` for the protocol, data minimisation, profile, tokenizer and CSS tests. The tokenizer test skips if the local vocabulary is absent. Run `node desktop/run.cjs --check` to obtain the vocabulary and compile the renderer bundle without launching the desktop client. Adding `--offline` to this check skips the vocabulary download.
 
-For the optional browser integration test, point `CODEX_SAMPLE` at the pinned local `webview.asar` and make the Playwright package available to Node. Run `node test/surfaces.cjs`. The fixture reads allowlisted component modules in memory, replaces platform services with test doubles and blocks external requests. It covers 12 theme switches, five widths, reattachment, stream identity, the ChatGPT final node replacement and restoration of the native UI. The fixture does not sign in or contact a model.
+For the optional browser integration test, point `CODEX_SAMPLE` at the pinned local `webview.asar` and make the Playwright package available to Node. Run `node test/surfaces.cjs`. The fixture reads allowlisted component modules in memory, replaces platform services with test doubles and blocks external requests. It covers 12 theme switches, five widths, reattachment, stream identity, the ChatGPT final node replacement and restoration of the native UI. The motion checks cover all four previews, click and keyboard dismissal, first-keystroke handling in the editor, per-theme persistence, initially hidden shells, reduced motion, the explicit startup exception and teardown. With all three PNGs present the test checks each load event. The fixture does not sign in or contact a model.
 
 ## Optional online test
 
