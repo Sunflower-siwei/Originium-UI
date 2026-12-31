@@ -43,9 +43,12 @@ function observedLine(line) {
     },
   };
 }
-function tail(file, accept) {
-  let pos = 0,
-    tag = null,
+function fileTag(stat) {
+  return stat.dev + '/' + stat.ino + '/' + stat.birthtimeMs;
+}
+function tail(file, accept, existing = null) {
+  let pos = existing?.size || 0,
+    tag = existing ? fileTag(existing) : null,
     rest = Buffer.alloc(0),
     skipping = false;
   return function poll() {
@@ -54,7 +57,8 @@ function tail(file, accept) {
       if (!fs.lstatSync(file).isFile()) return;
       fd = fs.openSync(file, 'r');
       const stat = fs.fstatSync(fd),
-        key = stat.dev + '/' + stat.ino + '/' + stat.birthtimeMs;
+        key = fileTag(stat);
+      if (!stat.isFile() || stat.nlink !== 1) return;
       if (stat.size < pos || key !== tag) {
         pos = Math.max(0, stat.size - 2 * 1024 * 1024);
         tag = key;
@@ -87,21 +91,30 @@ function tail(file, accept) {
         if (block.length - from > 2 * 1024 * 1024) skipping = true;
         rest = skipping ? Buffer.alloc(0) : Buffer.from(block.subarray(from));
       }
+      return pos;
     } catch {
     } finally {
       if (fd != null) fs.closeSync(fd);
     }
   };
 }
-// Only newly active rollout files in this isolated home. Ignore symlinks,
+// Only newly active rollout files in this profile. Ignore symlinks,
 // incomplete records, previous sessions and auxiliary subagent directories.
 function newOutputs(spec, since = Date.now()) {
-  const base = path.join(spec.codex, 'sessions');
   if (spec.codex !== path.join(spec.root, 'codex')) throw Error('Unexpected profile');
+  return observe(spec, since);
+}
+function installedOutputs(spec, since = Date.now()) {
+  require('./selection.cjs').guard(spec);
+  return observe(spec, since);
+}
+function observe(spec, since) {
+  const base = path.join(spec.codex, 'sessions');
   inLab(spec.codex, spec.root);
   const readers = new Map(),
     messages = new Map();
-  let quota = null;
+  let quota = null,
+    initialized = false;
   function accept(r) {
     if (r.quota?.at >= since && (!quota || r.quota.at >= quota.at)) quota = r.quota;
     if (r.message?.end >= since) messages.set(r.message.key, r.message);
@@ -118,6 +131,7 @@ function newOutputs(spec, since = Date.now()) {
         ].join('/'),
       );
     }
+    const keep = new Set();
     for (const day of dates) {
       const dir = path.join(base, day);
       try {
@@ -125,15 +139,29 @@ function newOutputs(spec, since = Date.now()) {
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
           if (!entry.isFile() || !/^rollout-[\w.-]+\.jsonl$/.test(entry.name)) continue;
           const file = path.join(dir, entry.name);
-          if (fs.statSync(file).mtimeMs < Math.max(since, Date.now() - 300000)) continue;
-          if (!readers.has(file)) readers.set(file, tail(file, accept));
-          readers.get(file)();
+          const stat = fs.lstatSync(file);
+          if (!stat.isFile() || stat.nlink !== 1) continue;
+          keep.add(file);
+          if (!readers.has(file)) {
+            const existing = !initialized || stat.birthtimeMs < since ? stat : null;
+            readers.set(file, {
+              size: existing?.size ?? -1,
+              key: fileTag(stat),
+              read: tail(file, accept, existing),
+            });
+          }
+          const item = readers.get(file);
+          if (item.size === stat.size && item.key === fileTag(stat)) continue;
+          item.size = item.read() ?? -1;
+          item.key = fileTag(stat);
         }
       } catch {}
     }
+    initialized = true;
+    for (const file of readers.keys()) if (!keep.has(file)) readers.delete(file);
     for (const [key, r] of messages) if (Date.now() - r.end > 90000) messages.delete(key);
     return { quota, messages: [...messages.values()].slice(-10) };
   }
   return poll;
 }
-module.exports = { observedLine, tail, newOutputs };
+module.exports = { observedLine, tail, newOutputs, installedOutputs };

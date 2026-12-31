@@ -3,7 +3,7 @@ const path = require('node:path'),
   assert = require('node:assert/strict'),
   fs = require('node:fs');
 const { isolate } = require('../lab/isolated.cjs');
-const { assemble } = require('../desktop/bundle.cjs');
+const { assemble, startupSource } = require('../desktop/bundle.cjs');
 const { createHash } = require('node:crypto');
 async function test() {
   const { init, hasTokenizer, art, marks, wordmark } = assemble();
@@ -176,9 +176,10 @@ async function test() {
     await p.evaluate(() => delete document.documentElement.dataset.reducedMotion);
     assert(!(await preview.isDisabled()));
     const wall = p.locator(q + ' [data-option=background]');
-    if (art) {
+    assert.equal(await p.locator(q + ' input[data-level]').count(), 2);
+    if (await wall.isEnabled()) {
       await wall.click();
-      assert.equal(await p.locator(q + ' input[type=range]').isDisabled(), true);
+      assert.equal(await p.locator(q + ' input[data-level=opacity]').isDisabled(), true);
       await pick('ef');
       await pick('ri');
       assert.equal(await wall.getAttribute('aria-checked'), 'false');
@@ -194,6 +195,25 @@ async function test() {
     });
     await p.waitForFunction(() => !originium.state().settings);
     await p.setViewportSize({ width: 1160, height: 760 });
+    async function checkHeader() {
+      await p.waitForFunction(
+        () => {
+          const meter = document.getElementById('originium-meter');
+          const header = document
+            .querySelector('[data-app-shell-titlebar]')
+            .getBoundingClientRect();
+          const box = meter.getBoundingClientRect();
+          return (
+            meter.checkVisibility({ visibilityProperty: true }) &&
+            Math.abs(box.left + box.width / 2 - innerWidth / 2) < 1 &&
+            Math.abs(box.top + box.height / 2 - (header.top + header.height / 2)) < 1
+          );
+        },
+        null,
+        { timeout: 3500 },
+      );
+    }
+    await checkHeader();
     await p.locator('[data-codex-composer]').focus();
     await p.evaluate(() => originium.startup.play('rl', { enabled: true }));
     await p.keyboard.type('H');
@@ -226,6 +246,7 @@ async function test() {
     if (hasTokenizer) {
       await reply('work');
       await generate();
+      await checkHeader();
       const hash = (s) => createHash('sha256').update(s).digest('hex');
       const entry = { start: 10000, end: 13000, tokens: 120 };
       await p.evaluate((r) => originium.hud.feed(r), {
@@ -240,6 +261,7 @@ async function test() {
       assert.equal((await state()).rate, 40);
       await reply('chat');
       await generate();
+      await checkHeader();
       await p.evaluate(() => {
         const n = document.querySelector('[data-chatgpt-assistant-response]'),
           next = n.cloneNode(true);
@@ -282,6 +304,40 @@ async function test() {
     assert.equal(await p.locator('#originium-startup').count(), 0);
     assert.equal(await p.locator(q).count(), 0);
     assert.equal(await p.locator('#originium-ambient,#originium-meter,#originium-ui').count(), 0);
+    // Model the native loader separately from the Appearance preview surface.
+    await p.goto('about:blank');
+    const loader =
+      '<body data-desktop-starting><div class="startup-loader">' +
+      '<div class="startup-loader__logo" data-startup-surface></div>' +
+      '<div class="startup-loader__status" hidden></div></div></body>';
+    const begin = startupSource({ look: 'rl', choices: {}, allowStartupMotion: true });
+    await p.setContent(loader);
+    assert.equal(await p.evaluate(begin), true);
+    assert.equal(await p.evaluate(begin), true);
+    assert.equal(await p.locator('#originium-boot').count(), 1);
+    assert.equal(
+      await p.locator('[data-startup-surface]').evaluate((n) => getComputedStyle(n).visibility),
+      'hidden',
+    );
+    await p.evaluate(() => (document.querySelector('.startup-loader__status').hidden = false));
+    await p.waitForFunction(() => !document.getElementById('originium-boot'));
+    assert.equal(await p.locator('#originium-boot-style').count(), 0);
+    assert.equal(
+      await p.locator('[data-startup-surface]').evaluate((n) => getComputedStyle(n).visibility),
+      'visible',
+    );
+    await p.evaluate(() => delete globalThis.__oiEarly);
+    assert.equal(await p.evaluate(begin), 'skip');
+    await p.setContent(loader);
+    assert.equal(await p.evaluate(begin), true);
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => {
+      document.querySelector('.startup-loader').remove();
+      document.body.removeAttribute('data-desktop-starting');
+      globalThis.__oiEarly.commit();
+    });
+    await p.waitForFunction(() => globalThis.__oiEarly.state.phase === 'skipped');
+    assert.equal(await p.locator('#originium-boot,#originium-boot-style').count(), 0);
     assert.deepEqual(ctx.errors, []);
     assert.deepEqual(ctx.blocked, []);
     console.log(
@@ -290,6 +346,8 @@ async function test() {
         animations,
         cases,
         nativeRows: true,
+        centered: true,
+        loader: 'boot, status, skip, cleanup',
         reinsert: true,
         localArt: art,
         startupMarks: marks,

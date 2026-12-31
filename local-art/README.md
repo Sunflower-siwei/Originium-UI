@@ -2,6 +2,8 @@
 
 This directory is private by default. Only this file is tracked.
 
+LAB and the offline preview use the local files directly. The Windows launcher build omits artwork unless you pass `-WithLocalArt` to `windows/build.ps1`. That flag embeds the matching files in your local executable. Keep that executable and any generated previews private. The wallpaper and emblem have independent switches and intensity controls.
+
 Supply your own WebP images up to 2.5 MB each. The layer reads only these exact names. It never fetches game artwork or loads remote style sheets.
 
 | Theme | Wallpaper | Emblem | Optional overlay |
@@ -29,4 +31,4 @@ These files are separate from the wallpaper and emblem settings. Both the deskto
 
 The launcher can download the [o200k_base token vocabulary](https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken) directly from OpenAI. A local copy named `o200k_base.tiktoken` with SHA-256 `446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d` also works.
 
-To import files from the earlier private UI lab, copy the listed WebP files from its assets directory. Do not copy the entire directory, account snapshots or any conversation bindings. Its `ranks.txt` is the same table when the hash matches.
+Copy only the listed assets and the verified vocabulary. Never include account snapshots or conversation data.

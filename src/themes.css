@@ -147,7 +147,7 @@
   z-index: 2;
   overflow: hidden;
   display: none;
-  inset: var(--oi-top, 78px) 0 0 var(--oi-start, 260px);
+  inset: var(--oi-top, 78px) var(--oi-end, 0px) 0 var(--oi-start, 260px);
 }
 :root[data-originium] #originium-ambient {
   display: block;
@@ -163,8 +163,6 @@
   display: block;
   inset: 0;
   background: var(--oi-art, none) center/cover no-repeat;
-  opacity: calc(var(--oi-opacity) * 0.18);
-  mask-image: linear-gradient(180deg, #000, transparent 98%);
 }
 :root[data-originium='ef'][data-oi-wall='on'] #originium-ambient::before {
   background:
@@ -174,25 +172,24 @@
 }
 :root[data-oi-emblem='on'] #originium-ambient::after {
   display: block;
-  top: 24px;
-  right: 3.2%;
-  width: clamp(50px, 8vw, 125px);
-  height: 88px;
+  top: var(--oi-mark-top, 24px);
+  right: var(--oi-mark-right, 3.2%);
+  width: min(clamp(50px, 8vw, 125px), var(--oi-mark-limit, 125px));
+  height: min(88px, var(--oi-mark-limit, 125px));
   background: var(--oi-logo, none) center/contain no-repeat;
-  opacity: 0.22;
+  opacity: var(--oi-logo-opacity, .34);
 }
-:root[data-originium]:has([data-turn-key], [data-markdown-text-style='assistant-message'])
-  #originium-ambient {
-  opacity: 0.32;
-}
-:root[data-originium]:has([data-settings-panel], [data-settings-search-entry], [role='dialog'])
-  #originium-ambient {
+
+:root[data-originium]:has(
+  [data-settings-panel], [data-settings-search-entry], dialog[open],
+  [role='dialog'][aria-modal='true']:not([hidden],[aria-hidden='true'],[data-state='closed'])
+) #originium-ambient {
   display: none;
 }
 @media (max-width: 700px) {
   #originium-ambient::after {
-    height: 50px !important;
-    top: 12px !important;
+    height: min(50px, var(--oi-mark-limit, 50px)) !important;
+    top: var(--oi-mark-top, 12px) !important;
   }
 }
 @media print {
@@ -375,4 +372,49 @@
   [data-sidebar-navigation-root]
   :is([data-sidebar-nav-list], [role='navigation']) {
   font-size: 13px;
+}
+
+/* Keep the reading column quieter than the perimeter. */
+:root[data-originium='ri'] {
+  --oi-wall-max: .30;
+  --oi-wall-extra: .15;
+  --oi-wall-filter: brightness(1.13) saturate(1.04);
+}
+:root[data-originium='rl'] {
+  --oi-wall-max: .315;
+  --oi-wall-extra: .185;
+  --oi-wall-filter: brightness(1.09) saturate(1.08);
+}
+:root[data-originium='ef'] {
+  --oi-wall-max: .42;
+  --oi-wall-extra: .18;
+  --oi-wall-filter: brightness(1.62);
+}
+:root[data-oi-wall='on'] #originium-ambient::before {
+  /* Keep the lower 60 slider steps unchanged and open up the top end. */
+  --oi-upper: clamp(0, (var(--oi-opacity) - .6) / .4, 1);
+  --oi-wall-alpha: calc(var(--oi-opacity) * var(--oi-wall-max) + var(--oi-upper) * var(--oi-wall-extra));
+  opacity: var(--oi-wall-alpha);
+  filter: var(--oi-wall-filter);
+  mask-image:linear-gradient(180deg,#000 0%,rgb(0 0 0/.83) 37%,rgb(0 0 0/.5) 77%,rgb(0 0 0/.19) 100%);
+}
+:root[data-originium]:has([data-turn-key], [data-markdown-text-style='assistant-message'], [data-chatgpt-assistant-response], [data-message-author-role='assistant']) #originium-ambient {
+  opacity: 1;
+}
+:root[data-oi-wall='on']:has([data-turn-key], [data-markdown-text-style='assistant-message'], [data-chatgpt-assistant-response], [data-message-author-role='assistant']) #originium-ambient::before {
+  opacity: calc(var(--oi-wall-alpha) * .80);
+  mask-image: linear-gradient(180deg, #000, rgb(0 0 0/.84) 46%, rgb(0 0 0/.36) 90%, rgb(0 0 0/.20)),linear-gradient(90deg,#000 0%,rgb(0 0 0/.47) 22%,rgb(0 0 0/.47) 78%, #000 100%);
+  mask-composite:intersect;
+}
+:root[data-originium]:has([data-turn-key], [data-markdown-text-style='assistant-message'], [data-chatgpt-assistant-response], [data-message-author-role='assistant']) #originium-ambient::after {
+  opacity: calc(var(--oi-logo-opacity, .34) * .60);
+}
+
+/* Ellipsis only on an exceptionally long conversation title beside the live readout. */
+:root[data-originium] [data-app-shell-titlebar] :is([data-thread-title],h1,button[aria-haspopup] > span.truncate.min-w-0)[style*="--oi-title-room"] {
+  max-inline-size: var(--oi-title-room) !important;
+  min-inline-size: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

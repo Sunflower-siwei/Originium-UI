@@ -40,10 +40,19 @@ async function readLimits(spec) {
   )
     throw Error('Wrong home');
   for (const f of [codex, cwd, env.CODEX_CLI_PATH]) inLab(f, base);
+  return query(env.CODEX_CLI_PATH, cwd, env, 'originium_lab');
+}
+async function readInstalledLimits(spec) {
+  const { guard, cli } = require('./selection.cjs');
+  guard(spec);
+  const env = { ...spec.env, CODEX_HOME: spec.codex };
+  return query(cli, require('node:os').tmpdir(), env, 'originium_ui');
+}
+function query(cli, cwd, env, name) {
   return new Promise((resolve, reject) => {
     let ended = false,
       initialized = false;
-    const p = spawn(env.CODEX_CLI_PATH, ['app-server', '--listen', 'stdio://'], {
+    const p = spawn(cli, ['app-server', '--listen', 'stdio://'], {
       cwd,
       env,
       windowsHide: true,
@@ -86,8 +95,8 @@ async function readLimits(spec) {
     send({
       id: 1,
       method: 'initialize',
-      params: { clientInfo: { name: 'originium_lab', version: '0.2.0', title: 'Originium UI' } },
+      params: { clientInfo: { name, version: '0.4.5.1', title: 'Originium UI' } },
     });
   });
 }
-module.exports = { readLimits, cleanWindow, quotaOf };
+module.exports = { readLimits, readInstalledLimits, cleanWindow, quotaOf };

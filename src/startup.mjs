@@ -156,6 +156,169 @@ export function createScene(look, css, { hold = false, requested = false, marks 
   shadow.append(style, scene);
   return host;
 }
+// The signed desktop page starts with the loader in #root, then reparents it
+// while the editor mounts. Stay outside both React and the transparent body
+// children. We never remove the app's status element or change its load flags.
+export function beginDesktopStartup({ look, css, marks, fonts, allowMotion }) {
+  const root = document.documentElement;
+  const loader = '.startup-loader:not(.desktop-switch-loader)';
+  const nativeLogo = loader + ' .startup-loader__logo[data-startup-surface]';
+  const warning = () => document.querySelector(loader + ' .startup-loader__status:not([hidden])');
+  if (globalThis.__oiEarly) return true;
+  if (
+    window.top !== window ||
+    warning() ||
+    globalThis.originium ||
+    (!allowMotion && reducedMotion())
+  )
+    return 'skip';
+  if (!root || !document.body || !document.head || !document.querySelector(nativeLogo))
+    return document.readyState === 'loading' ? false : 'skip';
+  const events = new AbortController(),
+    signal = events.signal;
+  const boot = createScene(look, css, { requested: allowMotion, marks });
+  const style = document.createElement('style');
+  style.id = 'originium-boot-style';
+  style.textContent =
+    fonts +
+    '\nhtml:has(>#originium-boot) ' +
+    nativeLogo +
+    '{visibility:hidden!important}html:has(>#originium-boot) ' +
+    nativeLogo +
+    '::after{animation:none!important}';
+  boot.id = 'originium-boot';
+  boot.dataset.oiBoot = 'paused';
+  boot.setAttribute('aria-hidden', 'true');
+  boot.style.cssText +=
+    ';position:fixed!important;inset:0!important;overflow:hidden!important;' +
+    'opacity:1!important;z-index:2147483500!important;user-select:none!important;-webkit-app-region:no-drag!important';
+  const start = performance.now();
+  const state = { look, phase: 'waiting', at: Math.round(start) };
+  let visibleAt = 0,
+    uncoveredAt = 0,
+    timer,
+    fade,
+    watchdog,
+    monitor,
+    ready = false,
+    skip = false,
+    frame = 0;
+  function stop(reason = 'removed') {
+    if (signal.aborted) return;
+    events.abort();
+    clearInterval(timer);
+    clearTimeout(watchdog);
+    clearTimeout(fade);
+    monitor?.disconnect();
+    cancelAnimationFrame(frame);
+    boot.remove();
+    style.remove();
+    state.phase = reason;
+    state.end = Math.round(performance.now());
+  }
+  function settle() {
+    if (signal.aborted) return;
+    if (
+      warning() ||
+      document.querySelector('input[type=password],dialog[open],[aria-modal=true][role=dialog]')
+    )
+      return stop('status');
+    if (state.phase === 'leaving') return;
+    if (!boot.isConnected || !style.isConnected) return stop('removed');
+    if (document.hidden) return;
+    const now = performance.now();
+    if (!visibleAt) {
+      visibleAt = now;
+      state.phase = 'playing';
+      boot.dataset.oiBoot = 'playing';
+    }
+    if (
+      document.body?.hasAttribute('data-desktop-starting') ||
+      document
+        .querySelector(loader)
+        ?.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    ) {
+      uncoveredAt = 0;
+      return;
+    }
+    if (!ready) {
+      // Authentication, recovery and onboarding can replace the loader
+      // without mounting a conversation. Never cover them waiting for a UI.
+      if (!uncoveredAt) uncoveredAt = now;
+      const chat =
+        document.querySelector('[data-app-shell-page-surface]') &&
+        document.querySelector('[data-sidebar-navigation-root]');
+      if (now - uncoveredAt > (chat ? 2550 : 550)) stop('unavailable');
+      return;
+    }
+    if (!skip && now - visibleAt < motionDuration[look] * 0.78) return;
+    state.phase = 'leaving';
+    clearInterval(timer);
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (signal.aborted) return;
+        const duration = skip ? 0 : 210;
+        boot.style.setProperty('pointer-events', 'none', 'important');
+        boot.style.setProperty('transition', 'opacity ' + duration + 'ms ease-out', 'important');
+        boot.style.setProperty('opacity', '0', 'important');
+        fade = setTimeout(() => stop(skip ? 'skipped' : 'finished'), duration + 20);
+      });
+    });
+  }
+  function requestSkip() {
+    skip = true;
+    for (const a of boot.shadowRoot.getAnimations()) {
+      try {
+        if (Number.isFinite(a.effect?.getTiming().iterations)) a.finish();
+        else a.pause();
+      } catch {}
+    }
+    settle();
+  }
+  const api = {
+    state,
+    stop,
+    commit() {
+      ready = true;
+      settle();
+    },
+  };
+  try {
+    document.head.append(style);
+    root.append(boot);
+    if (!style.sheet || !boot.shadowRoot.querySelector('style')?.sheet) {
+      stop('style-unavailable');
+      return 'skip';
+    }
+    globalThis.__oiEarly = api;
+    boot.addEventListener('click', requestSkip, { signal });
+    addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') requestSkip();
+      },
+      { signal },
+    );
+    addEventListener('pagehide', () => stop('navigation'), { once: true, signal });
+    document.addEventListener('visibilitychange', settle, { signal });
+    monitor = new MutationObserver(settle);
+    monitor.observe(document.body, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ['hidden', 'aria-modal', 'open', 'data-desktop-starting'],
+    });
+    timer = setInterval(settle, 65);
+    // Revealing a sign-in, recovery view or an unexpected new layout is more
+    // important than showing a logo. Never leave a failed controller on top.
+    watchdog = setTimeout(() => stop('timeout'), 40000);
+    settle();
+    return true;
+  } catch {
+    stop('error');
+    delete globalThis.__oiEarly;
+    return 'skip';
+  }
+}
 export function createStartup(css, marks = {}) {
   let clean = null,
     last = { phase: 'idle' };
@@ -163,6 +326,7 @@ export function createStartup(css, marks = {}) {
     if (clean) clean(reason);
   }
   function play(look, options = {}) {
+    if (options.preview) globalThis.__oiEarly?.stop('preview');
     stop('replaced');
     const requested = options.allowMotion === true || options.preview === true;
     const exempt = requested && reducedMotion();

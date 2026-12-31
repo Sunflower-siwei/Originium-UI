@@ -192,7 +192,12 @@ test('the four themes have bounded, offline-only startup animations', async () =
   assert.throws(() => createScene('invalid', ''), /Unknown motion theme/);
   const css = fs.readFileSync(path.join(root, 'src/startup.css'), 'utf8');
   const js = fs.readFileSync(path.join(root, 'src/startup.mjs'), 'utf8');
-  assert.doesNotMatch(css, /url\(|@import|infinite/);
+  assert.doesNotMatch(css, /url\(|@import/);
+  // Only the loader's accent can loop while the desktop is preparing the shell.
+  for (const [, selector, rules] of css.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+    if (rules.includes('infinite')) assert.match(selector, /:host\(\[data-oi-boot\]\)/);
+  }
+  assert.match(js, /setTimeout\(\(\) => stop\('timeout'\), 40000\)/);
   assert.doesNotMatch(js, /\bfetch\(|<audio|<foreignObject/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });

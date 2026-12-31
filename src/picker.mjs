@@ -7,6 +7,7 @@ const initial = () => ({
   speed: true,
   usage: true,
   opacity: 88,
+  emblemOpacity: 34,
   startup: true,
 });
 export function enhance({
@@ -15,6 +16,7 @@ export function enhance({
   styles,
   art = {},
   onChange = () => {},
+  onDisable = () => {},
   onPreview = () => {},
   reducedMotion = () => false,
   allowStartupMotion = false,
@@ -31,6 +33,7 @@ export function enhance({
       speed: false,
       usage: false,
       opacity: 0,
+      emblemOpacity: 0,
       startup: true,
     },
   };
@@ -48,8 +51,9 @@ export function enhance({
       if (k === 'original') continue;
       for (const field of ['background', 'emblem', 'speed', 'usage'])
         if (typeof opt[field] === 'boolean') choices[k][field] = opt[field];
-      if (Number.isFinite(opt.opacity))
-        choices[k].opacity = Math.max(0, Math.min(100, opt.opacity));
+      for (const field of ['opacity', 'emblemOpacity'])
+        if (Number.isFinite(opt[field]))
+          choices[k][field] = Math.max(0, Math.min(100, Math.round(opt[field])));
     }
   } catch {}
   const wrap = document.createElement('section'),
@@ -93,18 +97,22 @@ export function enhance({
           '" type="button" role="switch"><span></span><i></i></button>',
       )
       .join('') +
-    '<label class="strength"><span>Opacity</span><input type="range" value="88" min="0" max="100" step="1" aria-label="Background opacity"><output>88%</output></label></div>' +
+    '<div class="levels">' +
+    '<label class="strength"><span>Background opacity</span><input data-level="opacity" type="range" value="88" min="0" max="100" step="1" aria-label="Background opacity"><output>88%</output></label>' +
+    '<label class="strength"><span>Logo opacity</span><input data-level="emblemOpacity" type="range" value="34" min="0" max="100" step="1" aria-label="Logo opacity"><output>34%</output></label>' +
+    '</div></div>' +
     '<div class="enh-startup"><button type="button" class="switch-line" role="switch" data-option="startup"><span></span><i></i></button>' +
     '<button type="button" data-preview><svg width="12" height="12" aria-hidden="true" viewBox="0 0 12 12"><path fill="currentColor" d="M2 1l9 5-9 5Z"/></svg><span></span></button></div>' +
-    '<button type="button" role="switch" class="switch-line" data-motion-policy hidden><span></span><i></i></button>';
+    '<button type="button" role="switch" class="switch-line" data-motion-policy hidden><span></span><i></i></button>' +
+    '<div class="enh-stop"><small></small><button type="button" data-disable></button></div>';
   area.innerHTML = markup;
+  if (!onDisable) area.querySelector('.enh-stop').hidden = true;
   for (const k of looks) {
     if (art[k + '-mark']) area.querySelector('.' + k + '-mark').classList.add('has-image');
   }
   const radio = [...area.querySelectorAll('[data-look]')],
     switches = [...area.querySelectorAll('[data-option]')];
-  const range = area.querySelector('input'),
-    out = area.querySelector('output');
+  const levels = [...area.querySelectorAll('input[data-level]')];
   const preview = area.querySelector('[data-preview]'),
     motionPolicy = area.querySelector('[data-motion-policy]');
   const isNative = () => look === 'original';
@@ -113,8 +121,8 @@ export function enhance({
     preview.querySelector('span').textContent = cn ? '预览' : 'Preview';
     motionPolicy.hidden = !reducedMotion();
     motionPolicy.querySelector('span').textContent = cn
-      ? '减少动态效果时仍允许 LAB 启动动画'
-      : 'Allow LAB startup animations with reduced motion';
+      ? '减少动态效果时仍允许启动动画'
+      : 'Allow startup animations with reduced motion';
     motionPolicy.setAttribute('aria-checked', String(allowStartupMotion));
   }
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -152,6 +160,10 @@ export function enhance({
     else shell.dataset.originium = look;
     area.querySelector('.enh-label b').textContent = cn ? '界面主题' : 'Interface theme';
     area.querySelector('.enh-options').hidden = isNative();
+    area.querySelector('[data-disable]').textContent = cn ? '停用增强层' : 'Disable enhancement';
+    area.querySelector('.enh-stop small').textContent = cn
+      ? '立即恢复原版界面。下次可从增强版快捷方式重新启用。'
+      : 'Restore the built-in interface. Use the Originium shortcut to enable it again.';
     previewState();
     radio.forEach((b) => {
       const on = b.dataset.look === look;
@@ -178,16 +190,31 @@ export function enhance({
       if (k === 'usage') b.title = cn ? '显示账户的共享额度' : 'Show the shared account allowance';
       b.setAttribute('aria-checked', String(!missing && f[k]));
     }
-    range.disabled = !f.background || !art[look];
-    range.value = f.opacity;
-    out.textContent = f.opacity + '%';
-    range.previousElementSibling.textContent = cn ? '不透明度' : 'Opacity';
+    for (const range of levels) {
+      const name = range.dataset.level;
+      const logo = name === 'emblemOpacity';
+      const caption = logo
+        ? cn
+          ? '标志不透明度'
+          : 'Logo opacity'
+        : cn
+          ? '背景不透明度'
+          : 'Background opacity';
+      range.disabled = logo ? !f.emblem || !art[look + '-mark'] : !f.background || !art[look];
+      range.value = f[name];
+      range.nextElementSibling.textContent = f[name] + '%';
+      range.previousElementSibling.textContent = caption;
+      range.setAttribute('aria-label', caption);
+      range.setAttribute('aria-valuetext', f[name] + '%');
+    }
     if (isNative()) {
       shell.style.removeProperty('--oi-opacity');
+      shell.style.removeProperty('--oi-logo-opacity');
       delete shell.dataset.oiWall;
       delete shell.dataset.oiEmblem;
     } else {
       shell.style.setProperty('--oi-opacity', String(f.opacity / 100));
+      shell.style.setProperty('--oi-logo-opacity', String(f.emblemOpacity / 100));
       shell.dataset.oiWall = f.background && art[look] ? 'on' : 'off';
       shell.dataset.oiEmblem = f.emblem && art[look + '-mark'] ? 'on' : 'off';
     }
@@ -206,15 +233,19 @@ export function enhance({
       typeof value === 'boolean'
     )
       choices[look][field] = value;
-    else if (field === 'opacity' && Number.isFinite(value))
-      choices[look].opacity = Math.max(0, Math.min(100, value));
+    else if (['opacity', 'emblemOpacity'].includes(field) && Number.isFinite(value))
+      choices[look][field] = Math.max(0, Math.min(100, Math.round(value)));
     else return;
     save();
-    paint(field !== 'opacity' && field !== 'startup');
+    paint(!['opacity', 'emblemOpacity', 'startup'].includes(field));
   }
   area.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.hasAttribute('data-disable')) {
+      onDisable?.();
+      return;
+    }
     if (b === motionPolicy) {
       allowStartupMotion = !allowStartupMotion;
       save();
@@ -244,7 +275,8 @@ export function enhance({
       radio[next].focus();
     }
   });
-  range.addEventListener('input', () => update('opacity', Number(range.value)));
+  for (const range of levels)
+    range.addEventListener('input', () => update(range.dataset.level, Number(range.value)));
   const watcher = new MutationObserver(() => {
     if (
       wrap.isConnected ||
@@ -280,6 +312,7 @@ export function enhance({
       delete shell.dataset.oiWall;
       delete shell.dataset.oiEmblem;
       shell.style.removeProperty('--oi-opacity');
+      shell.style.removeProperty('--oi-logo-opacity');
       onChange('original', { ...choices.original });
     },
   };

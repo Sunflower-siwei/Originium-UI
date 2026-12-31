@@ -208,6 +208,8 @@ export function streamTracker(counter, doc = document) {
     finish,
     state: () => ({
       kind: current?.kind || null,
+      sequence: guard,
+      growing: !!current && !completed && performance.now() - changedAt < 1600,
       identified: !!hash,
       events,
       seen,
