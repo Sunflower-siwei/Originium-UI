@@ -270,17 +270,30 @@
   animation: oi-appear 0.47s var(--soft) 0.57s both;
 }
 /* Endfield Industries */
+.ef {
+  color: #f6fc26;
+  background:
+    linear-gradient(
+      116deg,
+      transparent 65%,
+      #ffffff03 65% 72%,
+      transparent 72% 74%,
+      #ffffff03 74% 81%,
+      transparent 81%
+    ),
+    #191b1c;
+}
 .ef-symbol {
   transform-origin: 92px 92px;
-  animation: oi-stamp 0.49s var(--brake) both;
+  animation: oi-stamp 0.48s var(--brake) both;
 }
 @keyframes oi-stamp {
   0% {
-    transform: scale(1.17);
+    transform: scale(1.14);
     opacity: 0;
   }
-  74% {
-    transform: scale(0.963);
+  72% {
+    transform: scale(0.976);
     opacity: 1;
   }
   100% {
@@ -288,91 +301,55 @@
     opacity: 1;
   }
 }
-.ef {
-  color: #f6fc26;
-  background:
-    linear-gradient(
-      117deg,
-      transparent 61%,
-      #ffffff03 61% 68%,
-      transparent 68% 70%,
-      #ffffff03 70% 77%,
-      transparent 77%
-    ),
-    #191a1a;
+.ef-divider {
+  transform-origin: 284px 148px;
+  animation: oi-lengthen 0.4s var(--brake) 0.13s both;
+}
+@keyframes oi-lengthen {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: none;
+  }
 }
 .ef-name {
   font-family: 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
   font-synthesis: weight;
 }
-.left-rail,
-.right-rail {
-  --from: -72px;
-  animation: oi-close 0.49s var(--brake) both;
-}
-.right-rail {
-  --from: 72px;
-}
-@keyframes oi-close {
-  0% {
-    opacity: 0;
-    transform: translateX(var(--from));
-  }
-  70% {
-    opacity: 1;
-    transform: translateX(calc(var(--from) * -0.06));
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
 .press {
-  animation: oi-press 0.48s var(--brake) 0.18s both;
+  transform-box: fill-box;
+  animation: oi-track-in 0.53s var(--brake) 0.18s both;
 }
-@keyframes oi-press {
-  0% {
-    clip-path: inset(50% 0);
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  72% {
-    clip-path: inset(-3% 0);
-    opacity: 1;
-    transform: translateY(1px);
-  }
-  100% {
-    clip-path: inset(-3% 0);
-    opacity: 1;
-    transform: none;
-  }
+.ef-caption {
+  animation: oi-appear 0.4s var(--soft) 0.37s both;
 }
 .track {
-  animation: oi-draw 0.64s var(--soft) 0.32s both;
+  animation: oi-draw 0.74s cubic-bezier(0.25, 0.24, 0.21, 1) 0.29s both;
 }
 .plate {
-  animation: oi-slide 0.58s cubic-bezier(0.4, 0.11, 0.2, 1) 0.46s both;
+  animation: oi-slide 0.74s cubic-bezier(0.25, 0.24, 0.21, 1) 0.29s both;
 }
 .plate.b {
-  animation-delay: 0.39s;
+  animation-delay: 0.245s;
 }
 .plate.c {
-  animation-delay: 0.32s;
+  animation-delay: 0.2s;
 }
 @keyframes oi-slide {
   0% {
     opacity: 0;
-    transform: translateX(-17px);
+    transform: translateX(0);
   }
-  22% {
+  15% {
     opacity: 1;
   }
-  92% {
-    transform: translateX(232px);
+  94% {
+    transform: translateX(516px);
   }
   100% {
+    transform: translateX(514px);
     opacity: 1;
-    transform: translateX(229px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -381,6 +358,6 @@
     animation: none !important;
   }
   .scene:not(.requested) .plate {
-    transform: translateX(229px);
+    transform: translateX(514px);
   }
 }

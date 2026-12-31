@@ -66,39 +66,41 @@ const motionScene = {
   <g class="rl-ticks" stroke="currentColor" stroke-width="2"><path d="M341 197v6m9-6v6m9-6v6m9-6v6m9-6v6m9-6v6m9-6v6m9-6v6m9-6v6"/></g>
   <circle cx="590" cy="187" r="3.5" fill="currentColor"/>
  </g>`,
-  ef: `<g fill="none" stroke="currentColor" stroke-width="2.5">
-  <path class="left-rail" d="M84 66H56v188h28"/><path class="right-rail" d="M636 66h28v188h-28"/>
- </g>
- <g transform="translate(91 69)">
-  <g class="ef-symbol" data-symbol="ef" fill="#f6fc26">
+  ef: `<g transform="translate(77 59)">
+   <g class="ef-symbol" data-symbol="ef" fill="#fff">
     <path d="M18 36h148l-12 41h-20l7-21H33L26 77H6ZM36 115l56 48 56-48h-27l-29 23-29-23Z"/>
     <text x="92" y="111" text-anchor="middle" font-size="54" letter-spacing="3" class="type">EF</text>
+   </g>
   </g>
- </g>
- <g class="press" fill="#f7f8f2">
-  <text x="466" y="153" font-size="53" text-anchor="middle" font-weight="800" letter-spacing="8" class="ef-name" textLength="305" lengthAdjust="spacingAndGlyphs">终末地工业</text>
-  <text x="464" y="190" font-size="16" font-weight="600" letter-spacing="5.7" text-anchor="middle" class="type" textLength="285" lengthAdjust="spacingAndGlyphs" fill="currentColor">ENDFIELD INDUSTRIES</text>
- </g>
- <g class="rail">
-  <path d="M312 218H616" stroke="currentColor" stroke-width="2" opacity=".24"/>
-  <path d="M312 218H616" stroke="currentColor" stroke-width="2" class="track" pathLength="1"/>
-  <g fill="currentColor" transform="translate(0 212) skewX(-21)">
-   <path class="plate a" d="M333 0h14v12h-14z"/><path class="plate b" d="M353 0h14v12h-14z"/><path class="plate c" d="M373 0h14v12h-14z"/>
+  <path class="ef-divider" d="M284 93V203" stroke="#828582" stroke-width="1" opacity=".7"/>
+  <g transform="translate(315 99)">
+   <g class="press" fill="#fff" data-wordmark="ef">
+    <text x="166" y="51" font-size="56" text-anchor="middle" font-weight="800" letter-spacing="8" class="ef-name" textLength="334" lengthAdjust="spacingAndGlyphs">终末地工业</text>
+   </g>
   </g>
- </g>`,
+  <g class="ef-caption">
+    <text x="316" y="194" font-size="15" font-weight="600" letter-spacing="8" class="type" textLength="336" lengthAdjust="spacingAndGlyphs" fill="#f4f5f1">ENDFIELD INDUSTRIES</text>
+  </g>
+  <g class="rail">
+    <path d="M78 262H649" stroke="#4e5250" stroke-width="2"/>
+    <path d="M78 262H649" stroke="currentColor" stroke-width="2" class="track" pathLength="1"/>
+    <g fill="currentColor" transform="translate(0 256) skewX(-21)">
+     <path class="plate a" d="M84 0h13v12H84z"/><path class="plate b" d="M103 0h13v12h-13z"/><path class="plate c" d="M122 0h13v12h-13z"/>
+    </g>
+  </g>`,
 };
-const markWidths = { ri: 170, rl: 152, ef: 184 };
+const markSizes = { ri: [170, 170], rl: [152, 152], ef: [184, 184], wordmark: [338, 65] };
 let maskId = 0;
 function applyMark(scene, look, source) {
   if (
-    !Object.hasOwn(markWidths, look) ||
+    !Object.hasOwn(markSizes, look) ||
     typeof source !== 'string' ||
     !source.startsWith('data:image/png;base64,')
   )
     return;
   const ns = 'http://www.w3.org/2000/svg',
-    side = String(markWidths[look]),
-    layer = scene.querySelector('[data-symbol]');
+    [width, height] = markSizes[look],
+    layer = scene.querySelector(look === 'wordmark' ? '[data-wordmark]' : '[data-symbol]');
   const id = 'oi-mask-' + ++maskId;
   const mask = document.createElementNS(ns, 'mask'),
     pic = document.createElementNS(ns, 'image'),
@@ -122,12 +124,13 @@ function applyMark(scene, look, source) {
     },
     { once: true },
   );
+  if (look === 'wordmark') pic.setAttribute('preserveAspectRatio', 'xMidYMin slice');
   pic.setAttribute('href', source);
   for (const n of [mask, pic, rect]) {
     n.setAttribute('x', '0');
     n.setAttribute('y', '0');
-    n.setAttribute('width', side);
-    n.setAttribute('height', side);
+    n.setAttribute('width', String(width));
+    n.setAttribute('height', String(height));
   }
   mask.append(pic);
   rect.setAttribute('mask', 'url(#' + id + ')');
@@ -149,6 +152,7 @@ export function createScene(look, css, { hold = false, requested = false, marks 
     motionScene[look] +
     '</svg>';
   applyMark(scene, look, marks[look]);
+  if (look === 'ef') applyMark(scene, 'wordmark', marks.wordmark);
   shadow.append(style, scene);
   return host;
 }

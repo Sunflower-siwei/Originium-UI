@@ -60,7 +60,8 @@ function assemble(folder = path.join(root, 'local-art'), { allowStartupMotion = 
     init,
     revision: sha(init).slice(0, 12),
     hasTokenizer: !!table,
-    marks: Object.keys(assets.marks).length,
+    marks: ['ri', 'rl', 'ef'].filter((key) => assets.marks[key]).length,
+    wordmark: !!assets.marks.wordmark,
     art: Object.keys(art).length,
   };
 }

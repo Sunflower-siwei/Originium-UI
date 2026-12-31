@@ -4,8 +4,8 @@ const fs = require('node:fs'),
 // Only explicitly supplied PNG masks are eligible for a startup scene.
 function motionMarks(folder) {
   const result = {};
-  for (const key of ['ri', 'rl', 'ef']) {
-    const file = path.join(folder, key + '-startup.png');
+  for (const key of ['ri', 'rl', 'ef', 'wordmark']) {
+    const file = path.join(folder, key === 'wordmark' ? 'ef-wordmark.png' : key + '-startup.png');
     if (!fs.existsSync(file)) continue;
     const info = fs.lstatSync(file);
     if (!info.isFile() || info.size > 1024 * 1024 || info.size < 33)

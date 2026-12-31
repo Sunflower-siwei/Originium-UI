@@ -153,6 +153,7 @@ test('public bundle compiles without any private artwork', (t) => {
   assert(!v.hasTokenizer);
   assert.equal(v.art, 0);
   assert.equal(v.marks, 0);
+  assert(!v.wordmark);
   new Script(v.init);
   fs.writeFileSync(path.join(dir, 'o200k_base.tiktoken'), 'wrong');
   assert.throws(() => bundle.assemble(dir), /vocabulary/);
@@ -215,7 +216,7 @@ test('startup gallery is portable and loads only local transparent PNG marks', a
   assert.throws(() => motionMarks(folder), /transparent/);
   const installed = motionMarks(path.join(root, 'local-art'));
   for (const key of Object.keys(installed)) {
-    assert.deepEqual(['ri', 'rl', 'ef'].includes(key), true);
+    assert(['ri', 'rl', 'ef', 'wordmark'].includes(key));
     assert(installed[key].startsWith('data:image/png;base64,iVBOR'));
     assert(preview().includes(installed[key]));
   }

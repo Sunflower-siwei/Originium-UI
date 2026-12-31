@@ -18,7 +18,10 @@ Place transparent, non-indexed RGBA or grayscale-alpha PNGs in this folder. Each
 | --- | --- | --- |
 | Rhodes Island | `ri-startup.png` | Square |
 | Rhine Lab | `rl-startup.png` | Wide |
-| Endfield Industries | `ef-startup.png` | Nearly square |
+| Endfield Industries | `ef-startup.png` | Nearly square, rendered in white |
+| Endfield Chinese wordmark | `ef-wordmark.png` | A single 338:65 horizontal strip or a 972 × 228 sheet with a Chinese title in its upper 186 px |
+
+The Endfield mark and title are independent. The title window aligns to the top of the supplied PNG. The English caption is typeset below it. If the PNG is absent the built-in Chinese text is used.
 
 These files are separate from the wallpaper and emblem settings. Both the desktop and the offline preview generator use them. The gallery embeds the PNG files in full. Keep generated pages with personal marks private.
 
