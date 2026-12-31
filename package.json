@@ -1,6 +1,6 @@
 {
   "name": "originium-ui",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Four removable interface themes and per-message throughput for a separate Windows ChatGPT + Codex lab profile",
   "engines": { "node": ">=22" },

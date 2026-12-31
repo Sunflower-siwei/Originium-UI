@@ -6,7 +6,7 @@ const { isolate } = require('../lab/isolated.cjs');
 const { assemble } = require('../desktop/bundle.cjs');
 const { createHash } = require('node:crypto');
 async function test() {
-  const { init, hasTokenizer, art, marks } = assemble();
+  const { init, hasTokenizer, art, marks, wordmark } = assemble();
   const ctx = await isolate(),
     p = ctx.page;
   try {
@@ -94,6 +94,22 @@ async function test() {
         );
       } else if (k === 'original' || !marks) {
         assert.equal(await symbol.locator('image').count(), 0);
+      }
+      if (k === 'ef') {
+        assert.equal(await symbol.getAttribute('fill'), '#fff');
+        const label = p.locator('#originium-startup [data-wordmark]');
+        if (wordmark) {
+          await p.waitForFunction(
+            () =>
+              document
+                .getElementById('originium-startup')
+                ?.shadowRoot.querySelector('[data-wordmark]')?.dataset.localMark === 'ready',
+          );
+          assert.equal(
+            await label.locator('image').getAttribute('preserveAspectRatio'),
+            'xMidYMin slice',
+          );
+        } else assert.equal(await label.textContent().then((v) => v.trim()), '终末地工业');
       }
       await p.waitForFunction(() => originium.startup.state.phase === 'finished');
       const { elapsed, duration } = (await state()).startup;
@@ -277,6 +293,7 @@ async function test() {
         reinsert: true,
         localArt: art,
         startupMarks: marks,
+        wordmark,
         streams: hasTokenizer ? 'work + chat' : 'skipped, install vocabulary',
         blocked: ctx.blocked.length,
       }),

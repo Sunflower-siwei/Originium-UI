@@ -27,6 +27,8 @@ async function run() {
       code.art,
       'startup marks',
       code.marks,
+      'wordmark',
+      code.wordmark,
       'o200k',
       code.hasTokenizer,
     );
